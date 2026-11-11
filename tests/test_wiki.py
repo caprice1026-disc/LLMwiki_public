@@ -7,38 +7,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from wiki import Invalid, frontmatter, git, snapshot, validate, working_files
-from classifications import REGISTRY, allocate, empty_registry, encode_registry
 
 ARTICLE_ID = "90b7bb5b-e4b2-41dc-8ab3-c6f6919f8d4b"
 SECOND_ID = "7dcff9c6-24cc-4e80-a178-13c82c7ab9f4"
 
-def registry_fixture(article_ids=(ARTICLE_ID, SECOND_ID)):
-    registry = empty_registry()
-    for parent, name in [("", "General"), ("1", "Guides")]:
-        registry, _ = allocate(registry, parent, name)
-    for number, article_id in enumerate(article_ids, 1):
-        name = "Introduction" if number == 1 else "Document " + str(number)
-        registry, _ = allocate(registry, "1-1", name, article_id)
-    return encode_registry(registry)
-
-
-def article(body="# Example\n", article_id=ARTICLE_ID, visibility="public", status="approved", classification=None):
-    if classification is None:
-        classification = "1-1-2" if article_id == SECOND_ID else "1-1-1"
+def article(body="# Example\n", article_id=ARTICLE_ID, visibility="public", status="approved"):
     return (
         "---\n" + f"id: {article_id}\n" + "title: Example\ncategory: guide\n"
-        + f"classification: {classification}\n"
         + 'tags: ["wiki"]\n' + f"status: {status}\nvisibility: {visibility}\n"
         "created: 2026-11-10\nupdated: 2026-11-10\nevidence: confirmed\n---\n" + body
     ).encode("utf-8")
 
 def base():
-    return {"wiki.json": b'{"schema_version":1,"role":"public"}', REGISTRY: registry_fixture(), "docs/index.md": article()}
+    return {"wiki.json": b'{"schema_version":1,"role":"public"}', "docs/index.md": article()}
 
 class WikiValidation(unittest.TestCase):
     def test_source_registry_is_optional_and_validated_for_both_roles(self):
         for role, path in [("public", "docs/index.md"), ("private", "projects/index.md")]:
-            files = {REGISTRY: registry_fixture(), path: article()}
+            files = {path: article()}
             self.assertEqual(validate(files, role), [])
             sources = {"schema_version": 1, "articles": [{"article_id": ARTICLE_ID, "sources": [
                 {"url": "https://example.org/research", "ref": "v1", "checked": "2026-10-01", "reproduction": "not-run"}
@@ -49,13 +35,12 @@ class WikiValidation(unittest.TestCase):
             files["source-registry.json"] = json.dumps(sources).encode()
             self.assertTrue(any("source-registry.json" in e for e in validate(files, role)))
 
-    def test_sources_backlinks_and_rename_cli(self):
+    def test_sources_and_backlinks_cli(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             git(repo, "init", "--quiet")
             (repo / "projects").mkdir()
             (repo / "wiki.json").write_text('{"schema_version":1,"role":"private"}', encoding="utf-8")
-            (repo / REGISTRY).write_bytes(registry_fixture())
             (repo / "projects/one.md").write_bytes(article("# Example\n"))
             (repo / "projects/two.md").write_bytes(article(
                 "[One](one.md#example)\n`[Literal](one.md)`\n", article_id=SECOND_ID))
@@ -75,20 +60,12 @@ class WikiValidation(unittest.TestCase):
             self.assertEqual(listed["sources"][0]["checked"], "2026-10-01")
             refs = run("backlinks", "--path", "projects/one.md")["references"]
             self.assertEqual(refs, [{"source_path": "projects/two.md", "url": "one.md#example", "image": False}])
-            before = run("classify-list")
-            renamed = run("classify-rename", "--code", "1-1-1", "--name", "New name",
-                          "--reason", "Clearer label", "--date", "2026-11-12", "--expect", before["sha256"])
-            after = run("classify-list")
-            self.assertEqual(renamed["code"], "1-1-1")
-            self.assertEqual(after["nodes"][-1]["id"], before["nodes"][-1]["id"])
-            self.assertEqual(after["rename_history"][-1]["new_name"], "New name")
-            self.assertEqual(after["next"], before["next"])
 
     def test_public_minimum(self):
         self.assertEqual(validate(base(), "public"), [])
 
     def test_private_draft(self):
-        self.assertEqual(validate({REGISTRY: registry_fixture(), "memory/note.md": article(visibility="private", status="draft")}, "private"), [])
+        self.assertEqual(validate({"memory/note.md": article(visibility="private", status="draft")}, "private"), [])
 
     def test_duplicate_id(self):
         files = base()
@@ -106,6 +83,7 @@ class WikiValidation(unittest.TestCase):
             ("updated: 2026-11-10", "updated: 2026-02-30"),
             ("updated: 2026-11-10", "updated: 2026-11-09"),
             ("title: Example", "title: Example\ntitle: Duplicate"),
+            ("title: Example", "title: Example\nunsupported: value"),
             ("evidence: confirmed", "evidence: guess"),
             ('tags: ["wiki"]', 'tags: ["wiki", "wiki"]'),
             ("id: " + ARTICLE_ID, "id: invalid"),
@@ -203,7 +181,7 @@ class WikiValidation(unittest.TestCase):
     def test_noncanonical_paths(self):
         for path in ["docs/../memory/a.md", "/docs/a.md", "docs\\a.md", "docs/a.md:stream",
                      "docs/.GIT/config.md", "docs/NUL.md", "docs/name. /a.md"]:
-            self.assertTrue(validate({REGISTRY: registry_fixture(), path: article()}, "public"), path)
+            self.assertTrue(validate({path: article()}, "public"), path)
 
     def test_snapshot_ignores_dirty_worktree(self):
         with tempfile.TemporaryDirectory() as tmp:

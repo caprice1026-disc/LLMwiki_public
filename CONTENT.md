@@ -1,4 +1,4 @@
-# 記事・リンク・添付の契約 v4
+# 記事・リンク・添付の契約
 
 GitHub Markdownが正本。Python 3.10以上の標準ライブラリだけで検証する最小仕様であり、完全なYAML/Markdownパーサーではない。
 
@@ -8,13 +8,14 @@ privateの対象は `inbox/`、`memory/`、`projects/`、`research/`、`daily/`�
 
 公開対象の記事・添付は、それぞれ `docs/` と `assets/` だけに置く。publicには初期の運用ファイルの明示allowlistもある。新しいプログラム・設定の追加にはallowlist変更のレビューが必要。
 
+プロジェクトのフォルダに記事を置き、index.mdから案内する。記事が増えた場合はテーマごとのサブフォルダを作る。記事の識別にはUUID、表示にはtitle、案内には相対リンクを使う。
+
 ## Frontmatter
 
-必須キーは `id, title, category, classification, tags, status, visibility, created, updated, evidence`。不明・重複キーはエラー。
+必須キーは `id, title, category, tags, status, visibility, created, updated, evidence`。不明・重複キーはエラー。
 
 - `id`: 小文字UUID。`python scripts/wiki.py new-id` で生成。ファイル名から生成せず、移動しても維持。
-- `title`: 非空文字列。`category`: 従来連携用の小文字英数字とハイフンのslug。分類番号の代わりにはならない。
-- `classification`: 台帳に登録されたプロジェクト番号-テーマ番号-文書連番（例 `1-2-3`）。テーマ内の3番目の文書を表す。正整数3つ、0・先頭ゼロは禁止。完全な番号は記事ごとに一意で、台帳のarticle_idと記事のidが一致すること。
+- `title`: 非空文字列。`category`: 記事の種類を表す小文字英数字とハイフンのslug。配置はフォルダとindexで管理する。
 - `tags`: 重複のないslug配列。JSON形式の `["agent", "memory"]` または2スペースの `- tag` リスト。
 - `status`: `draft / review / approved / archived`。
 - `visibility`: `private / public`。publicは公開候補として整備されたことを示し、それだけでは公開を許可しない。
@@ -36,18 +37,6 @@ sourcesの各要素は `url, ref, checked, reproduction` の4キー。urlは認�
 `python scripts/wiki.py sources` で未登録記事も含む一覧をJSON表示する。`--article-id UUID` で1件に絞り込める。外部資料の更新確認・ダウンロードは自動実行しない。
 
 private/publicの台帳は独立。公開計画はprivateの出典台帳を転送しない。Publicで必要な出典は本文の承認済みリンクまたは独立にレビューした出典台帳として管理する。
-
-## 採番台帳
-
-classification-registry.jsonのschema v3では、1段目がプロジェクト、2段目がプロジェクト内のテーマ、3段目がテーマ内の文書。各ノードはcode・id・name・retiredを持ち、文書ノードだけarticle_idを追加する。article_idは文書を所有する記事UUID。記事のidと一致しなければエラーで、同じUUIDを複数の番号に予約することもできない。予約済みで記事ファイルがまだないノードは許可する。
-
-各親のnextは1から始まり登録ごとに増える。完全な3段番号は記事ごとに一意。ノードのid・code・記事UUIDとの対応は不変で、廃止時はノードを残してretiredにする。廃止・欠番の再利用、counterの巻戻し、履歴の削除は禁止。分類名を変えても番号を変えない。プロジェクト・テーマ名は同一親の有効ノード内で重複不可。文書名の重複は認める。
-
-classify-addでは文書登録時に --article-id が必須。classify-renameで旧名・新名・理由・日付をrename_historyへ追記する。台帳変更は期待SHA・排他lock・原子的置換・base比較を通し、改名履歴の連鎖・追記性と現在名を検証する。revisionは現行台帳の登録・廃止・改名の総数。詳細は[READMEの採番手順](README.md)を参照。
-
-旧schema v1/v2は旧記録の読み取りに限って対応する。現行のcheckはv3を要求する。一度だけの移行ではmigrationにprevious_registry（旧台帳全体）、articles（article_id / old_code / new_code）、reason、dateを保存する。旧baseの台帳と完全一致し、base全記事のUUIDと旧番号、および作業ツリーの新番号が対応することを確認する。旧revisionは旧台帳内に保全し、新台帳のrevisionは新しい登録数から数える。以後migrationは不変。新規のv3台帳ではmigrationはnull。
-
-private/publicの番号空間は独立。公開側には公開可能な名称だけを登録し、元記事と同じUUIDへ予約した文書番号を公開計画のtarget_classificationに指定する。非公開の台帳と移行記録はコピーしない。廃止済み番号を使えるのはarchived記事だけ。publicはapproved必須なので、有効な番号を必要とする。
 
 ## 相対リンク
 

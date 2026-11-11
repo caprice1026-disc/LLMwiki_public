@@ -2,7 +2,6 @@
 id: REPLACE-WITH-UUID
 title: "記事のタイトル"
 category: guide
-classification: REPLACE-WITH-PROJECT-THEME-DOCUMENT-CODE
 tags: ["wiki"]
 status: draft
 visibility: public
@@ -12,8 +11,6 @@ evidence: mixed
 ---
 
 # 記事のタイトル
-
-記入時は、idに生成したUUID、classificationにそのUUIDへ予約した文書番号を入れる。この説明文は記事完成時に削除する。
 
 ## 確定した事実
 

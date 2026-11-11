@@ -6,7 +6,6 @@
 
 ~~~powershell
 python scripts/wiki.py check
-python scripts/wiki.py check --base-ref origin/main
 python -m unittest discover -s tests -v
 git diff --check
 ~~~
@@ -17,10 +16,6 @@ git diff --check
 
 - Frontmatterの必須キー、型、値、日付、重複ID
 - 任意の出典台帳のschema、記事UUID参照、URL・版・確認日・再現状態、重複
-- 改名履歴の連鎖・追記性・schema v3からの巻戻し拒否
-- プロジェクト－テーマ－文書の3段番号、記事UUIDへの一意な予約、所有者の一致、廃止状態、counter・履歴の整合性
-- 旧v1/v2からの移行記録、旧台帳との完全一致、全記事の旧番号・新番号とUUID維持、移行履歴の改変拒否
-- origin/main（または--base-ref）に対する分類ノードの衝突・削除・再利用の検出。事前fetchは手動で必要
 - 相対リンク、存在、単純な見出しアンカー、境界越え
 - 添付の場所・種類・画像シグネチャ、公開側の未参照画像
 - 大文字小文字のパス衝突、symlink、不正なGit tree entry

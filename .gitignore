@@ -215,8 +215,6 @@ search-index/
 *.key
 Thumbs.db
 Desktop.ini
-classification-registry.json.lock
-.classification-*.tmp
 
 # Ruff stuff:
 .ruff_cache/

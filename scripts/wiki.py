@@ -12,9 +12,6 @@ import uuid
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from classifications import (REGISTRY, RegistryError, allocate, atomic_update,
-                             load_registry, numeric_key, registry_hash, retire, rename,
-                             validate_article_classification, validate_evolution, require_document_registry)
 from provenance import REGISTRY as SOURCE_REGISTRY, validate_sources
 
 PRIVATE_ROOTS = {"inbox", "memory", "projects", "research", "daily", "publish-candidates"}
@@ -25,10 +22,9 @@ PUBLIC_SCAFFOLD = {
     "PUBLICATION.md", "VALIDATION.md", "TODO.md", "wiki.json",
     "scripts/wiki.py", "tests/test_wiki.py", "templates/article.md.template",
     ".github/pull_request_template.md", "assets/.gitkeep",
-    REGISTRY, "scripts/classifications.py", "tests/test_classifications.py",
     SOURCE_REGISTRY, "scripts/provenance.py", "tests/test_provenance.py",
 }
-FIELDS = {"id", "title", "category", "classification", "tags", "status", "visibility",
+FIELDS = {"id", "title", "category", "tags", "status", "visibility",
           "created", "updated", "evidence"}
 LINK = re.compile(r"(!?)\[([^\]\n]*)\]\(([^()\s]+)\)")
 SECRETS = re.compile(
@@ -151,8 +147,6 @@ def frontmatter(value: str) -> tuple[dict, str]:
         raise Invalid("id must be a canonical lowercase UUID") from exc
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", metadata["category"]):
         raise Invalid("category must be an ASCII slug")
-    if len(numeric_key(metadata["classification"])) != 3:
-        raise Invalid("classification must be a three-level code such as 1-2-12")
     tags = metadata["tags"]
     if (not isinstance(tags, list) or any(not isinstance(t, str) or
         not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", t) for t in tags)
@@ -278,11 +272,6 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
     errors, ids, folded, bodies, articles = [], {}, {}, {}, {}
     if role not in {"private", "public"}:
         return ["wiki.json: role must be private or public"]
-    try:
-        registry = load_registry(files[REGISTRY])
-        require_document_registry(registry)
-    except (KeyError, RegistryError) as exc:
-        return [REGISTRY + ": " + str(exc)]
     for name, data in sorted(files.items()):
         try:
             if not safe_path(name):
@@ -314,7 +303,6 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
                     body = value
                     if article_path(name, role):
                         meta, body = frontmatter(value)
-                        validate_article_classification(meta, registry)
                         if meta["id"] in ids:
                             raise Invalid("duplicate article id with " + ids[meta["id"]])
                         ids[meta["id"]] = name
@@ -356,55 +344,11 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
                 errors.append(name + ": unreferenced public attachment")
     return errors
 
-def check_registry_base(root: Path, data: bytes, base_ref: str | None = None) -> None:
-    if base_ref is None:
-        probe = subprocess.run(["git", "-C", str(root), "show-ref", "--verify", "--quiet",
-                                "refs/remotes/origin/main"], capture_output=True)
-        if probe.returncode == 1:
-            return
-        if probe.returncode != 0:
-            raise Invalid("cannot inspect origin/main")
-        base_ref = "refs/remotes/origin/main"
-    if base_ref.startswith("-"):
-        raise Invalid("invalid base ref")
-    sha = git(root, "rev-parse", "--verify", base_ref + "^{commit}").decode().strip()
-    exists = git(root, "ls-tree", "--name-only", sha, "--", REGISTRY).strip()
-    current = load_registry(data)
-    if not exists:
-        return
-    previous = load_registry(git(root, "show", sha + ":" + REGISTRY))
-    validate_evolution(previous, current)
-    if previous["schema_version"] < 3 and current["schema_version"] == 3:
-        base_files = snapshot(root, sha)
-        role = json.loads(text(base_files["wiki.json"]))["role"]
-        def article_codes(files):
-            result = {}
-            for path, content in files.items():
-                if article_path(path, role):
-                    meta, _ = frontmatter(text(content))
-                    if meta["id"] in result:
-                        raise RegistryError("duplicate article UUID during numbering migration")
-                    result[meta["id"]] = meta["classification"]
-            return result
-        mappings = current["migration"]["articles"]
-        if article_codes(base_files) != {e["article_id"]: e["old_code"] for e in mappings}:
-            raise RegistryError("numbering migration must cover every base article UUID and old code")
-        actual = article_codes(working_files(root))
-        if any(actual.get(e["article_id"]) != e["new_code"] for e in mappings):
-            raise RegistryError("numbering migration must preserve every article UUID with its new code")
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "new-id", "classify-list", "classify-add", "classify-retire", "classify-rename", "sources", "backlinks"])
+    parser.add_argument("command", choices=["check", "new-id", "sources", "backlinks"])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--base-ref", help="registry history base; defaults to local origin/main when available")
-    parser.add_argument("--parent", help="root, project code, or theme code")
-    parser.add_argument("--name", help="project, theme, or document label")
-    parser.add_argument("--code", help="classification code to retire or rename")
-    parser.add_argument("--expect", help="SHA-256 returned by classify-list")
-    parser.add_argument("--reason", help="reason for classification rename")
-    parser.add_argument("--date", help="explicit rename date YYYY-MM-DD")
-    parser.add_argument("--article-id", help="required UUID for document allocation; also filters sources")
+    parser.add_argument("--article-id", help="filter sources by article UUID")
     parser.add_argument("--path", help="repository-relative path for backlinks")
     args = parser.parse_args()
     if args.command == "new-id":
@@ -415,37 +359,7 @@ def main() -> int:
         config = json.loads(text(files["wiki.json"]))
         if config.get("schema_version") != 1 or set(config) != {"schema_version", "role"}:
             raise Invalid("unsupported wiki.json schema")
-        if args.command == "classify-list":
-            registry = load_registry(files[REGISTRY])
-            registry["nodes"].sort(key=lambda node: numeric_key(node["code"]))
-            print(json.dumps({"sha256": registry_hash(files[REGISTRY]), **registry}, ensure_ascii=False, indent=2))
-            return 0
-        if args.command in {"classify-add", "classify-retire", "classify-rename"}:
-            if args.command == "classify-add":
-                if args.parent is None or args.name is None:
-                    raise Invalid("classify-add requires --parent and --name")
-                parent = "" if args.parent == "root" else args.parent
-                transform = lambda registry: allocate(registry, parent, args.name, args.article_id)
-            elif args.command == "classify-retire":
-                if args.code is None:
-                    raise Invalid("classify-retire requires --code")
-                transform = lambda registry: retire(registry, args.code)
-            else:
-                if any(value is None for value in (args.code, args.name, args.reason, args.date)):
-                    raise Invalid("classify-rename requires --code, --name, --reason and --date")
-                transform = lambda registry: rename(registry, args.code, args.name, args.reason, args.date)
-            def review(data):
-                proposed = working_files(args.root)
-                proposed[REGISTRY] = data
-                issues = validate(proposed, config["role"])
-                if issues:
-                    raise Invalid("\n".join(issues))
-                check_registry_base(args.root, data, args.base_ref)
-            result = atomic_update(args.root / REGISTRY, args.expect, transform, review)
-            print(json.dumps(result, ensure_ascii=False))
-            return 0
         errors = validate(files, config["role"])
-        check_registry_base(args.root, files[REGISTRY], args.base_ref)
         if not errors and args.command == "sources":
             articles = {name: frontmatter(text(data))[0] for name, data in files.items()
                         if article_path(name, config["role"])}
