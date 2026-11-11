@@ -1,0 +1,29 @@
+{
+  "next": {
+    "": 2,
+    "1": 2,
+    "1-1": 2
+  },
+  "nodes": [
+    {
+      "code": "1",
+      "id": "82f74cde-6c6d-4f1b-9ebf-0e2f067af93e",
+      "name": "案内",
+      "retired": false
+    },
+    {
+      "code": "1-1",
+      "id": "af7659bb-19bb-417e-bdc8-7e0f4a66b8d7",
+      "name": "Wiki",
+      "retired": false
+    },
+    {
+      "code": "1-1-1",
+      "id": "20153db5-ab1d-47a6-b112-762feaeadb61",
+      "name": "はじめに",
+      "retired": false
+    }
+  ],
+  "revision": 3,
+  "schema_version": 1
+}

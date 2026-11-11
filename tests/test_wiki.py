@@ -6,26 +6,34 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from wiki import Invalid, frontmatter, git, snapshot, validate, working_files
+from classifications import REGISTRY, allocate, empty_registry, encode_registry
 
 ARTICLE_ID = "90b7bb5b-e4b2-41dc-8ab3-c6f6919f8d4b"
 SECOND_ID = "7dcff9c6-24cc-4e80-a178-13c82c7ab9f4"
 
-def article(body="# Example\n", article_id=ARTICLE_ID, visibility="public", status="approved"):
+def registry_fixture():
+    registry = empty_registry()
+    for parent, name in [("", "General"), ("1", "Guides"), ("1-1", "Introduction")]:
+        registry, _ = allocate(registry, parent, name)
+    return encode_registry(registry)
+
+def article(body="# Example\n", article_id=ARTICLE_ID, visibility="public", status="approved", classification="1-1-1"):
     return (
         "---\n" + f"id: {article_id}\n" + "title: Example\ncategory: guide\n"
-        'tags: ["wiki"]\n' + f"status: {status}\nvisibility: {visibility}\n"
+        + f"classification: {classification}\n"
+        + 'tags: ["wiki"]\n' + f"status: {status}\nvisibility: {visibility}\n"
         "created: 2026-11-10\nupdated: 2026-11-10\nevidence: confirmed\n---\n" + body
     ).encode("utf-8")
 
 def base():
-    return {"wiki.json": b'{"schema_version":1,"role":"public"}', "docs/index.md": article()}
+    return {"wiki.json": b'{"schema_version":1,"role":"public"}', REGISTRY: registry_fixture(), "docs/index.md": article()}
 
 class WikiValidation(unittest.TestCase):
     def test_public_minimum(self):
         self.assertEqual(validate(base(), "public"), [])
 
     def test_private_draft(self):
-        self.assertEqual(validate({"memory/note.md": article(visibility="private", status="draft")}, "private"), [])
+        self.assertEqual(validate({REGISTRY: registry_fixture(), "memory/note.md": article(visibility="private", status="draft")}, "private"), [])
 
     def test_duplicate_id(self):
         files = base()
@@ -127,7 +135,7 @@ class WikiValidation(unittest.TestCase):
     def test_noncanonical_paths(self):
         for path in ["docs/../memory/a.md", "/docs/a.md", "docs\\a.md", "docs/a.md:stream",
                      "docs/.GIT/config.md", "docs/NUL.md", "docs/name. /a.md"]:
-            self.assertTrue(validate({path: article()}, "public"), path)
+            self.assertTrue(validate({REGISTRY: registry_fixture(), path: article()}, "public"), path)
 
     def test_snapshot_ignores_dirty_worktree(self):
         with tempfile.TemporaryDirectory() as tmp:

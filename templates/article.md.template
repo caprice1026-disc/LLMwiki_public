@@ -2,6 +2,7 @@
 id: REPLACE-WITH-UUID
 title: "記事のタイトル"
 category: guide
+classification: REPLACE-WITH-REGISTERED-CODE
 tags: ["wiki"]
 status: draft
 visibility: public

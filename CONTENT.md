@@ -1,4 +1,4 @@
-# 記事・リンク・添付の契約 v1
+# 記事・リンク・添付の契約 v2
 
 GitHub Markdownが正本。Python 3.10以上の標準ライブラリだけで検証する最小仕様であり、完全なYAML/Markdownパーサーではない。
 
@@ -10,10 +10,11 @@ privateの対象は `inbox/`、`memory/`、`projects/`、`research/`、`daily/`�
 
 ## Frontmatter
 
-必須キーは `id, title, category, tags, status, visibility, created, updated, evidence`。不明・重複キーはエラー。
+必須キーは `id, title, category, classification, tags, status, visibility, created, updated, evidence`。不明・重複キーはエラー。
 
 - `id`: 小文字UUID。`python scripts/wiki.py new-id` で生成。ファイル名から生成せず、移動しても維持。
-- `title`: 非空文字列。`category`: 小文字英数字とハイフンのslug。
+- `title`: 非空文字列。`category`: 従来連携用の小文字英数字とハイフンのslug。分類番号の代わりにはならない。
+- `classification`: 台帳に登録された大分類-中分類-小分類（例 `1-2-12`）。正整数3つ、0・先頭ゼロは禁止。同じ分類を複数記事で共有できる。記事UUIDの一意性は別に検証する。
 - `tags`: 重複のないslug配列。JSON形式の `["agent", "memory"]` または2スペースの `- tag` リスト。
 - `status`: `draft / review / approved / archived`。
 - `visibility`: `private / public`。publicは公開候補として整備されたことを示し、それだけでは公開を許可しない。
@@ -23,6 +24,14 @@ privateの対象は `inbox/`、`memory/`、`projects/`、`research/`、`daily/`�
 スカラーはプレーンな文字列またはJSON形式のダブルクォート文字列。複数行値、アンカー、型タグ、ネスト、インラインコメントは未対応。例は [テンプレート](templates/article.md.template) を参照する。
 
 public記事は `visibility: public` と `status: approved` が必須。実記事の承認には別途人間の証跡が必要。公開された実サイトの状態とstatusを混同しない。
+
+## 分類台帳
+
+`classification-registry.json` にcode、分類ノード固有のid、name、retiredを保持する。各親のnext counterは1から始まり、登録ごとに増える。廃止時はノードを消さずretiredにする。revisionは登録と廃止の回数を保持する。ノードのid・番号・名前は不変で、削除・再利用は不可。
+
+台帳変更はCLIの排他lock・期待SHA・原子的置換を通す。origin/mainとの履歴比較で、同一codeを異なるノードとして採番した衝突や履歴の欠落を検出する。数値タプルでソートし、通常pushで共有mainに受理された登録順を正式な順とする。複数checkout間の予約サーバーはないため、ローカル番号は反映前には仮番号。[READMEの採番・競合手順](README.md)に従う。
+
+private/publicの台帳は独立。公開側には公開可能な分類名だけを登録する。公開計画でtarget_classificationを明示し、記事UUIDを維持しながら出力の分類番号を変換する。privateの台帳や名前はコピーしない。廃止済み分類を使えるのはprivateのarchived記事だけで、公開対象は有効な小分類を必要とする。
 
 ## 相対リンク
 

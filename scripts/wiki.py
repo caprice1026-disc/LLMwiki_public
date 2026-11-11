@@ -12,6 +12,10 @@ import uuid
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from classifications import (REGISTRY, RegistryError, allocate, atomic_update, empty_registry,
+                             load_registry, numeric_key, registry_hash, retire,
+                             validate_article_classification, validate_evolution)
+
 PRIVATE_ROOTS = {"inbox", "memory", "projects", "research", "daily", "publish-candidates"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 PRIVATE_ASSET_EXTS = IMAGE_EXTS | {".pdf", ".txt"}
@@ -20,8 +24,9 @@ PUBLIC_SCAFFOLD = {
     "PUBLICATION.md", "VALIDATION.md", "TODO.md", "wiki.json",
     "scripts/wiki.py", "tests/test_wiki.py", "templates/article.md.template",
     ".github/pull_request_template.md", "assets/.gitkeep",
+    REGISTRY, "scripts/classifications.py", "tests/test_classifications.py",
 }
-FIELDS = {"id", "title", "category", "tags", "status", "visibility",
+FIELDS = {"id", "title", "category", "classification", "tags", "status", "visibility",
           "created", "updated", "evidence"}
 LINK = re.compile(r"(!?)\[([^\]\n]*)\]\(([^()\s]+)\)")
 SECRETS = re.compile(
@@ -144,6 +149,8 @@ def frontmatter(value: str) -> tuple[dict, str]:
         raise Invalid("id must be a canonical lowercase UUID") from exc
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", metadata["category"]):
         raise Invalid("category must be an ASCII slug")
+    if len(numeric_key(metadata["classification"])) != 3:
+        raise Invalid("classification must be a three-level code such as 1-2-12")
     tags = metadata["tags"]
     if (not isinstance(tags, list) or any(not isinstance(t, str) or
         not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", t) for t in tags)
@@ -237,6 +244,10 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
     errors, ids, folded, bodies = [], {}, {}, {}
     if role not in {"private", "public"}:
         return ["wiki.json: role must be private or public"]
+    try:
+        registry = load_registry(files[REGISTRY])
+    except (KeyError, RegistryError) as exc:
+        return [REGISTRY + ": " + str(exc)]
     for name, data in sorted(files.items()):
         try:
             if not safe_path(name):
@@ -268,6 +279,7 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
                     body = value
                     if article_path(name, role):
                         meta, body = frontmatter(value)
+                        validate_article_classification(meta, registry)
                         if meta["id"] in ids:
                             raise Invalid("duplicate article id with " + ids[meta["id"]])
                         ids[meta["id"]] = name
@@ -303,10 +315,31 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
                 errors.append(name + ": unreferenced public attachment")
     return errors
 
+def check_registry_base(root: Path, data: bytes, base_ref: str | None = None) -> None:
+    if base_ref is None:
+        probe = subprocess.run(["git", "-C", str(root), "show-ref", "--verify", "--quiet",
+                                "refs/remotes/origin/main"], capture_output=True)
+        if probe.returncode == 1:
+            return
+        if probe.returncode != 0:
+            raise Invalid("cannot inspect origin/main")
+        base_ref = "refs/remotes/origin/main"
+    if base_ref.startswith("-"):
+        raise Invalid("invalid base ref")
+    sha = git(root, "rev-parse", "--verify", base_ref + "^{commit}").decode().strip()
+    exists = git(root, "ls-tree", "--name-only", sha, "--", REGISTRY).strip()
+    previous = load_registry(git(root, "show", sha + ":" + REGISTRY)) if exists else empty_registry()
+    validate_evolution(previous, load_registry(data))
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "new-id"])
+    parser.add_argument("command", choices=["check", "new-id", "classify-list", "classify-add", "classify-retire"])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--base-ref", help="registry history base; defaults to local origin/main when available")
+    parser.add_argument("--parent", help="root, major code, or middle code")
+    parser.add_argument("--name", help="classification label")
+    parser.add_argument("--code", help="classification code to retire")
+    parser.add_argument("--expect", help="SHA-256 returned by classify-list")
     args = parser.parse_args()
     if args.command == "new-id":
         print(uuid.uuid4())
@@ -316,8 +349,34 @@ def main() -> int:
         config = json.loads(text(files["wiki.json"]))
         if config.get("schema_version") != 1 or set(config) != {"schema_version", "role"}:
             raise Invalid("unsupported wiki.json schema")
+        if args.command == "classify-list":
+            registry = load_registry(files[REGISTRY])
+            registry["nodes"].sort(key=lambda node: numeric_key(node["code"]))
+            print(json.dumps({"sha256": registry_hash(files[REGISTRY]), **registry}, ensure_ascii=False, indent=2))
+            return 0
+        if args.command in {"classify-add", "classify-retire"}:
+            if args.command == "classify-add":
+                if args.parent is None or args.name is None:
+                    raise Invalid("classify-add requires --parent and --name")
+                parent = "" if args.parent == "root" else args.parent
+                transform = lambda registry: allocate(registry, parent, args.name)
+            else:
+                if args.code is None:
+                    raise Invalid("classify-retire requires --code")
+                transform = lambda registry: retire(registry, args.code)
+            def review(data):
+                proposed = working_files(args.root)
+                proposed[REGISTRY] = data
+                issues = validate(proposed, config["role"])
+                if issues:
+                    raise Invalid("\n".join(issues))
+                check_registry_base(args.root, data, args.base_ref)
+            result = atomic_update(args.root / REGISTRY, args.expect, transform, review)
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         errors = validate(files, config["role"])
-    except (Invalid, KeyError, ValueError) as exc:
+        check_registry_base(args.root, files[REGISTRY], args.base_ref)
+    except (Invalid, KeyError, ValueError, OSError) as exc:
         print("FAIL: " + str(exc), file=sys.stderr)
         return 1
     if errors:
