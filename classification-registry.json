@@ -1,4 +1,44 @@
 {
+  "migration": {
+    "articles": [
+      {
+        "article_id": "0b042f7c-4a65-42d7-928a-1ad5330067b8",
+        "new_code": "1-1-1",
+        "old_code": "1-1-1"
+      }
+    ],
+    "date": "2026-11-12",
+    "previous_registry": {
+      "next": {
+        "": 2,
+        "1": 2,
+        "1-1": 2
+      },
+      "nodes": [
+        {
+          "code": "1",
+          "id": "82f74cde-6c6d-4f1b-9ebf-0e2f067af93e",
+          "name": "案内",
+          "retired": false
+        },
+        {
+          "code": "1-1",
+          "id": "af7659bb-19bb-417e-bdc8-7e0f4a66b8d7",
+          "name": "Wiki",
+          "retired": false
+        },
+        {
+          "code": "1-1-1",
+          "id": "20153db5-ab1d-47a6-b112-762feaeadb61",
+          "name": "はじめに",
+          "retired": false
+        }
+      ],
+      "revision": 3,
+      "schema_version": 1
+    },
+    "reason": "ユーザー指定のプロジェクト・テーマ・文書連番へ移行し、記事UUIDを維持する"
+  },
   "next": {
     "": 2,
     "1": 2,
@@ -7,23 +47,25 @@
   "nodes": [
     {
       "code": "1",
-      "id": "82f74cde-6c6d-4f1b-9ebf-0e2f067af93e",
-      "name": "案内",
+      "id": "07c5047a-2452-4f21-b884-f588f8d76771",
+      "name": "LLMwiki",
       "retired": false
     },
     {
       "code": "1-1",
-      "id": "af7659bb-19bb-417e-bdc8-7e0f4a66b8d7",
-      "name": "Wiki",
+      "id": "6ce2d5c8-6161-4fb6-b681-cb6b051c5b6a",
+      "name": "案内",
       "retired": false
     },
     {
+      "article_id": "0b042f7c-4a65-42d7-928a-1ad5330067b8",
       "code": "1-1-1",
-      "id": "20153db5-ab1d-47a6-b112-762feaeadb61",
-      "name": "はじめに",
+      "id": "c16fa789-fbcf-4e4a-838e-fd6dfe45ea1a",
+      "name": "Wiki",
       "retired": false
     }
   ],
+  "rename_history": [],
   "revision": 3,
-  "schema_version": 1
+  "schema_version": 3
 }

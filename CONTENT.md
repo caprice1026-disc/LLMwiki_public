@@ -1,4 +1,4 @@
-# 記事・リンク・添付の契約 v3
+# 記事・リンク・添付の契約 v4
 
 GitHub Markdownが正本。Python 3.10以上の標準ライブラリだけで検証する最小仕様であり、完全なYAML/Markdownパーサーではない。
 
@@ -14,7 +14,7 @@ privateの対象は `inbox/`、`memory/`、`projects/`、`research/`、`daily/`�
 
 - `id`: 小文字UUID。`python scripts/wiki.py new-id` で生成。ファイル名から生成せず、移動しても維持。
 - `title`: 非空文字列。`category`: 従来連携用の小文字英数字とハイフンのslug。分類番号の代わりにはならない。
-- `classification`: 台帳に登録された大分類-中分類-小分類（例 `1-2-12`）。正整数3つ、0・先頭ゼロは禁止。同じ分類を複数記事で共有できる。記事UUIDの一意性は別に検証する。
+- `classification`: 台帳に登録されたプロジェクト番号-テーマ番号-文書連番（例 `1-2-3`）。テーマ内の3番目の文書を表す。正整数3つ、0・先頭ゼロは禁止。完全な番号は記事ごとに一意で、台帳のarticle_idと記事のidが一致すること。
 - `tags`: 重複のないslug配列。JSON形式の `["agent", "memory"]` または2スペースの `- tag` リスト。
 - `status`: `draft / review / approved / archived`。
 - `visibility`: `private / public`。publicは公開候補として整備されたことを示し、それだけでは公開を許可しない。
@@ -37,15 +37,17 @@ sourcesの各要素は `url, ref, checked, reproduction` の4キー。urlは認�
 
 private/publicの台帳は独立。公開計画はprivateの出典台帳を転送しない。Publicで必要な出典は本文の承認済みリンクまたは独立にレビューした出典台帳として管理する。
 
-## 分類台帳
+## 採番台帳
 
-`classification-registry.json` にcode、分類ノード固有のid、name、retiredを保持する。各親のnext counterは1から始まり、登録ごとに増える。廃止時はノードを消さずretiredにする。ノードのid・番号は不変で、削除・再利用は不可。
+classification-registry.jsonのschema v3では、1段目がプロジェクト、2段目がプロジェクト内のテーマ、3段目がテーマ内の文書。各ノードはcode・id・name・retiredを持ち、文書ノードだけarticle_idを追加する。article_idは文書を所有する記事UUID。記事のidと一致しなければエラーで、同じUUIDを複数の番号に予約することもできない。予約済みで記事ファイルがまだないノードは許可する。
 
-旧schema v1はそのまま読める。初回の `classify-rename` でv2へ移行し、rename_historyにcode / old_name / new_name / reason / dateを追記する。revisionは登録・廃止・改名の総数。期待SHA・排他lock・base比較の下で改名し、旧履歴の改変や削除、履歴なしの名前変更、v1への巻戻し、廃止分類の改名、同じ親の現役分類名との衝突を拒否する。改名だけでは記事のUUID・分類番号を変えない。
+各親のnextは1から始まり登録ごとに増える。完全な3段番号は記事ごとに一意。ノードのid・code・記事UUIDとの対応は不変で、廃止時はノードを残してretiredにする。廃止・欠番の再利用、counterの巻戻し、履歴の削除は禁止。分類名を変えても番号を変えない。プロジェクト・テーマ名は同一親の有効ノード内で重複不可。文書名の重複は認める。
 
-台帳変更はCLIの排他lock・期待SHA・原子的置換を通す。origin/mainとの履歴比較で、同一codeを異なるノードとして採番した衝突や履歴の欠落を検出する。数値タプルでソートし、通常pushで共有mainに受理された登録順を正式な順とする。複数checkout間の予約サーバーはないため、ローカル番号は反映前には仮番号。[READMEの採番・競合手順](README.md)に従う。
+classify-addでは文書登録時に --article-id が必須。classify-renameで旧名・新名・理由・日付をrename_historyへ追記する。台帳変更は期待SHA・排他lock・原子的置換・base比較を通し、改名履歴の連鎖・追記性と現在名を検証する。revisionは現行台帳の登録・廃止・改名の総数。詳細は[READMEの採番手順](README.md)を参照。
 
-private/publicの台帳は独立。公開側には公開可能な分類名だけを登録する。公開計画でtarget_classificationを明示し、記事UUIDを維持しながら出力の分類番号を変換する。privateの台帳や名前はコピーしない。廃止済み分類を使えるのはprivateのarchived記事だけで、公開対象は有効な小分類を必要とする。
+旧schema v1/v2は旧記録の読み取りに限って対応する。現行のcheckはv3を要求する。一度だけの移行ではmigrationにprevious_registry（旧台帳全体）、articles（article_id / old_code / new_code）、reason、dateを保存する。旧baseの台帳と完全一致し、base全記事のUUIDと旧番号、および作業ツリーの新番号が対応することを確認する。旧revisionは旧台帳内に保全し、新台帳のrevisionは新しい登録数から数える。以後migrationは不変。新規のv3台帳ではmigrationはnull。
+
+private/publicの番号空間は独立。公開側には公開可能な名称だけを登録し、元記事と同じUUIDへ予約した文書番号を公開計画のtarget_classificationに指定する。非公開の台帳と移行記録はコピーしない。廃止済み番号を使えるのはarchived記事だけ。publicはapproved必須なので、有効な番号を必要とする。
 
 ## 相対リンク
 

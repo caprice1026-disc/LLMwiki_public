@@ -12,13 +12,19 @@ from classifications import REGISTRY, allocate, empty_registry, encode_registry
 ARTICLE_ID = "90b7bb5b-e4b2-41dc-8ab3-c6f6919f8d4b"
 SECOND_ID = "7dcff9c6-24cc-4e80-a178-13c82c7ab9f4"
 
-def registry_fixture():
+def registry_fixture(article_ids=(ARTICLE_ID, SECOND_ID)):
     registry = empty_registry()
-    for parent, name in [("", "General"), ("1", "Guides"), ("1-1", "Introduction")]:
+    for parent, name in [("", "General"), ("1", "Guides")]:
         registry, _ = allocate(registry, parent, name)
+    for number, article_id in enumerate(article_ids, 1):
+        name = "Introduction" if number == 1 else "Document " + str(number)
+        registry, _ = allocate(registry, "1-1", name, article_id)
     return encode_registry(registry)
 
-def article(body="# Example\n", article_id=ARTICLE_ID, visibility="public", status="approved", classification="1-1-1"):
+
+def article(body="# Example\n", article_id=ARTICLE_ID, visibility="public", status="approved", classification=None):
+    if classification is None:
+        classification = "1-1-2" if article_id == SECOND_ID else "1-1-1"
     return (
         "---\n" + f"id: {article_id}\n" + "title: Example\ncategory: guide\n"
         + f"classification: {classification}\n"

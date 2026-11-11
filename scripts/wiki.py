@@ -12,9 +12,9 @@ import uuid
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from classifications import (REGISTRY, RegistryError, allocate, atomic_update, empty_registry,
+from classifications import (REGISTRY, RegistryError, allocate, atomic_update,
                              load_registry, numeric_key, registry_hash, retire, rename,
-                             validate_article_classification, validate_evolution)
+                             validate_article_classification, validate_evolution, require_document_registry)
 from provenance import REGISTRY as SOURCE_REGISTRY, validate_sources
 
 PRIVATE_ROOTS = {"inbox", "memory", "projects", "research", "daily", "publish-candidates"}
@@ -280,6 +280,7 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
         return ["wiki.json: role must be private or public"]
     try:
         registry = load_registry(files[REGISTRY])
+        require_document_registry(registry)
     except (KeyError, RegistryError) as exc:
         return [REGISTRY + ": " + str(exc)]
     for name, data in sorted(files.items()):
@@ -368,21 +369,42 @@ def check_registry_base(root: Path, data: bytes, base_ref: str | None = None) ->
         raise Invalid("invalid base ref")
     sha = git(root, "rev-parse", "--verify", base_ref + "^{commit}").decode().strip()
     exists = git(root, "ls-tree", "--name-only", sha, "--", REGISTRY).strip()
-    previous = load_registry(git(root, "show", sha + ":" + REGISTRY)) if exists else empty_registry()
-    validate_evolution(previous, load_registry(data))
+    current = load_registry(data)
+    if not exists:
+        return
+    previous = load_registry(git(root, "show", sha + ":" + REGISTRY))
+    validate_evolution(previous, current)
+    if previous["schema_version"] < 3 and current["schema_version"] == 3:
+        base_files = snapshot(root, sha)
+        role = json.loads(text(base_files["wiki.json"]))["role"]
+        def article_codes(files):
+            result = {}
+            for path, content in files.items():
+                if article_path(path, role):
+                    meta, _ = frontmatter(text(content))
+                    if meta["id"] in result:
+                        raise RegistryError("duplicate article UUID during numbering migration")
+                    result[meta["id"]] = meta["classification"]
+            return result
+        mappings = current["migration"]["articles"]
+        if article_codes(base_files) != {e["article_id"]: e["old_code"] for e in mappings}:
+            raise RegistryError("numbering migration must cover every base article UUID and old code")
+        actual = article_codes(working_files(root))
+        if any(actual.get(e["article_id"]) != e["new_code"] for e in mappings):
+            raise RegistryError("numbering migration must preserve every article UUID with its new code")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["check", "new-id", "classify-list", "classify-add", "classify-retire", "classify-rename", "sources", "backlinks"])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--base-ref", help="registry history base; defaults to local origin/main when available")
-    parser.add_argument("--parent", help="root, major code, or middle code")
-    parser.add_argument("--name", help="classification label")
+    parser.add_argument("--parent", help="root, project code, or theme code")
+    parser.add_argument("--name", help="project, theme, or document label")
     parser.add_argument("--code", help="classification code to retire or rename")
     parser.add_argument("--expect", help="SHA-256 returned by classify-list")
     parser.add_argument("--reason", help="reason for classification rename")
     parser.add_argument("--date", help="explicit rename date YYYY-MM-DD")
-    parser.add_argument("--article-id", help="filter sources by article UUID")
+    parser.add_argument("--article-id", help="required UUID for document allocation; also filters sources")
     parser.add_argument("--path", help="repository-relative path for backlinks")
     args = parser.parse_args()
     if args.command == "new-id":
@@ -403,7 +425,7 @@ def main() -> int:
                 if args.parent is None or args.name is None:
                     raise Invalid("classify-add requires --parent and --name")
                 parent = "" if args.parent == "root" else args.parent
-                transform = lambda registry: allocate(registry, parent, args.name)
+                transform = lambda registry: allocate(registry, parent, args.name, args.article_id)
             elif args.command == "classify-retire":
                 if args.code is None:
                     raise Invalid("classify-retire requires --code")
