@@ -205,6 +205,17 @@ cython_debug/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
 
+# LLM Wiki local state and private credentials
+.env.*
+!.env.example
+.local/
+.generated/
+search-index/
+*.pem
+*.key
+Thumbs.db
+Desktop.ini
+
 # Ruff stuff:
 .ruff_cache/
 

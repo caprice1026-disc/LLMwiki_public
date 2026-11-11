@@ -1,0 +1,33 @@
+---
+id: REPLACE-WITH-UUID
+title: "記事のタイトル"
+category: guide
+tags: ["wiki"]
+status: draft
+visibility: public
+created: YYYY-MM-DD
+updated: YYYY-MM-DD
+evidence: mixed
+---
+
+# 記事のタイトル
+
+## 確定した事実
+
+根拠と確認日を記載する。
+
+## ユーザーの決定
+
+決定内容・日付・変更理由を記載する。公開版には公開が承認された情報だけを書く。
+
+## 推測
+
+推論の根拠と確度を記載する。
+
+## 未検証
+
+未確認事項と確認方法を記載する。
+
+## 出典・関連記事
+
+出典と確認日、既存記事への相対リンクを追加する。該当しない区分は「該当なし」と記載する。
