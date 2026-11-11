@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import hashlib
 import json
 import os
@@ -40,11 +41,28 @@ def normalized_name(name: str) -> str:
 def empty_registry() -> dict:
     return {"schema_version": 1, "revision": 0, "next": {"": 1}, "nodes": []}
 
+def validate_rename_details(reason: str, date: str) -> None:
+    if (not isinstance(reason, str) or not reason.strip() or reason != reason.strip()
+            or len(reason.splitlines()) != 1 or any(ord(c) < 32 for c in reason)):
+        raise RegistryError("rename reason must be nonempty trimmed text on one line")
+    try:
+        if not isinstance(date, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+            raise ValueError()
+        dt.date.fromisoformat(date)
+    except ValueError as exc:
+        raise RegistryError("rename date must be a real YYYY-MM-DD date") from exc
+
 def validate_registry(reg: dict) -> dict[str, dict]:
-    if not isinstance(reg, dict) or set(reg) != {"schema_version", "revision", "next", "nodes"}:
+    if not isinstance(reg, dict):
         raise RegistryError("invalid registry fields")
-    if type(reg["schema_version"]) is not int or reg["schema_version"] != 1:
+    version = reg.get("schema_version")
+    if type(version) is not int or version not in {1, 2}:
         raise RegistryError("unsupported registry version")
+    fields = {"schema_version", "revision", "next", "nodes"}
+    if version == 2:
+        fields.add("rename_history")
+    if set(reg) != fields:
+        raise RegistryError("invalid registry fields")
     if type(reg["revision"]) is not int or reg["revision"] < 0:
         raise RegistryError("invalid registry revision")
     if not isinstance(reg["next"], dict) or not isinstance(reg["nodes"], list):
@@ -72,8 +90,28 @@ def validate_registry(reg: dict) -> dict[str, dict]:
             names.add(label)
         by_code[code] = node
         ids.add(node["id"])
-    if reg["revision"] != len(by_code) + sum(n["retired"] for n in by_code.values()):
-        raise RegistryError("revision must preserve allocation and retirement history")
+    history = reg.get("rename_history", [])
+    if not isinstance(history, list):
+        raise RegistryError("rename history must be a list")
+    latest_names = {}
+    for entry in history:
+        if not isinstance(entry, dict) or set(entry) != {"code", "old_name", "new_name", "reason", "date"}:
+            raise RegistryError("invalid rename history entry")
+        code = entry["code"]
+        if not numeric_key(code) or code not in by_code:
+            raise RegistryError("rename history references a missing classification")
+        normalized_name(entry["old_name"])
+        normalized_name(entry["new_name"])
+        validate_rename_details(entry["reason"], entry["date"])
+        if entry["old_name"] == entry["new_name"]:
+            raise RegistryError("rename must change the classification name")
+        if code in latest_names and entry["old_name"] != latest_names[code]:
+            raise RegistryError("rename history name chain is broken: " + code)
+        latest_names[code] = entry["new_name"]
+    if any(by_code[code]["name"] != name for code, name in latest_names.items()):
+        raise RegistryError("classification name does not match rename history")
+    if reg["revision"] != len(by_code) + sum(n["retired"] for n in by_code.values()) + len(history):
+        raise RegistryError("revision must preserve allocation, retirement and rename history")
     parents = {""} | {c for c in by_code if len(numeric_key(c)) < 3}
     if set(reg["next"]) != parents:
         raise RegistryError("missing or unexpected sibling counter")
@@ -118,14 +156,31 @@ def registry_hash(data: bytes) -> str:
 
 def validate_evolution(previous: dict, current: dict) -> None:
     old, new = validate_registry(previous), validate_registry(current)
+    if current["schema_version"] < previous["schema_version"]:
+        raise RegistryError("registry schema cannot move backwards")
+    old_history, new_history = previous.get("rename_history", []), current.get("rename_history", [])
+    if new_history[:len(old_history)] != old_history:
+        raise RegistryError("rename history was modified or deleted against base")
+    appended = new_history[len(old_history):]
     for code, node in old.items():
         if code not in new:
             raise RegistryError("classification history was deleted: " + code)
         other = new[code]
-        if any(node[k] != other[k] for k in ("id", "code", "name")):
+        if any(node[k] != other[k] for k in ("id", "code")):
             raise RegistryError("classification allocation conflict against base: " + code)
         if node["retired"] and not other["retired"]:
             raise RegistryError("retired classification cannot be reused: " + code)
+        name = node["name"]
+        for entry in appended:
+            if entry["code"] != code:
+                continue
+            if node["retired"]:
+                raise RegistryError("retired classification cannot be renamed: " + code)
+            if entry["old_name"] != name:
+                raise RegistryError("classification rename conflict against base: " + code)
+            name = entry["new_name"]
+        if name != other["name"]:
+            raise RegistryError("classification name changed without rename history: " + code)
     for parent, counter in previous["next"].items():
         if current["next"].get(parent, 0) < counter:
             raise RegistryError("classification counter moved backwards")
@@ -167,6 +222,23 @@ def retire(reg: dict, code: str) -> tuple[dict, str]:
         raise RegistryError("retire active descendants first")
     value = copy.deepcopy(reg)
     next(n for n in value["nodes"] if n["code"] == code)["retired"] = True
+    value["revision"] += 1
+    validate_registry(value)
+    return value, code
+
+def rename(reg: dict, code: str, name: str, reason: str, date: str) -> tuple[dict, str]:
+    nodes = validate_registry(reg)
+    if code not in nodes or nodes[code]["retired"]:
+        raise RegistryError("select an active classification")
+    normalized_name(name)
+    validate_rename_details(reason, date)
+    if name == nodes[code]["name"]:
+        raise RegistryError("rename must change the classification name")
+    value = copy.deepcopy(reg)
+    value["schema_version"] = 2
+    value.setdefault("rename_history", []).append({"code": code, "old_name": nodes[code]["name"],
+                                                "new_name": name, "reason": reason, "date": date})
+    next(n for n in value["nodes"] if n["code"] == code)["name"] = name
     value["revision"] += 1
     validate_registry(value)
     return value, code

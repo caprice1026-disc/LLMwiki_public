@@ -56,7 +56,13 @@ python scripts/wiki.py check --base-ref origin/main
 python scripts/wiki.py classify-retire --code 1-2-12 --expect CURRENT_SHA256
 ~~~
 
-廃止済みのノードとcounterは残し、番号を再利用しない。削除・採番巻き戻し・廃止の取消・分類名の直接変更は検証で拒否する。分類名の変更用コマンドは今回未実装。
+廃止済みのノードとcounterは残し、番号を再利用しない。削除・採番巻き戻し・廃止の取消・履歴のない分類名変更は検証で拒否する。改名はUUID・番号を維持し、旧名・新名・理由・日付を履歴へ追記する。
+
+~~~powershell
+python scripts/wiki.py classify-rename --code 1-1-1 --name "新しい分類名" --reason "分類の意味を明確にする" --date 2026-11-12 --expect CURRENT_SHA256
+~~~
+
+初回改名時に分類台帳schema v1からv2へ移行する。v1の既存台帳は引き続き利用できる。実行前にlistのSHAを取得し、fetch後のbase比較も行う。
 
 ## 同時編集と競合時の手順
 
@@ -64,7 +70,7 @@ python scripts/wiki.py classify-retire --code 1-2-12 --expect CURRENT_SHA256
 
 同じcheckoutでは排他lockと台帳SHA-256の一致を確認してから原子的に更新する。古いSHAや別プロセスのlockがあれば書かない。lockが残った場合は、記録されたPIDと作業状況を確認し、処理が停止していると確認できた場合だけ片付ける。
 
-別checkoutの採番結果は、共有mainに通常pushで受理されるまでは仮番号。同じ番号を別分類として採番すると、分類ノードの不変UUIDとの照合で衝突を検出する。`check` はローカルのorigin/mainがあれば自動比較するが、ネットワークfetchは行わない。commit/push前に必ずfetchしてから検証する。先に共有mainへ登録された順が正式な採番順になる。
+別checkoutの採番結果は、共有mainに通常pushで受理されるまでは仮番号。同じ番号を別分類として採番すると、分類ノードの不変UUIDと改名履歴との照合で衝突を検出する。`check` はローカルのorigin/mainがあれば自動比較するが、ネットワークfetchは行わない。commit/push前に必ずfetchしてから検証する。先に共有mainへ登録された順が正式な採番順になる。
 
 pushの非fast-forwardや分類の衝突が出た場合:
 
@@ -82,6 +88,20 @@ pushの非fast-forwardや分類の衝突が出た場合:
 
 private/publicの台帳は独立した番号空間で、同じ番号でも同じ意味とは限らない。公開先の分類名は公開してよいものだけを別途登録・レビューする。公開申請では各記事に `target_classification` を明示し、既存の公開側小分類へ対応付ける。privateの台帳全体・分類名・counter・分類ノードUUIDを転送しない。
 
-公開計画schema v2は記事UUIDを維持し、Frontmatterのclassificationだけを公開先の番号へ置換した `output_text` とそのSHA-256を固定する。コピーする本文は元記事のバイトではなく、承認済み `output_text` をUTF-8化したもの。画像は従来通り元commitの固定バイトを照合する。選択JSONの旧文字列配列は受け付けない。
+公開計画schema v3は記事UUIDを維持し、Frontmatterのclassificationと配置に依存する相対リンクを変換した `output_text` とそのSHA-256を固定する。コピーする本文は元記事のバイトではなく、承認済み `output_text` をUTF-8化したもの。画像は従来通り元commitの固定バイトを照合する。選択JSONの旧文字列配列と宛先未指定のv2選択は受け付けない。各記事にsource_path・destination_path・target_classificationを指定する。
 
 実装済みなのはMarkdown契約・台帳・CLI・検証・公開計画。Sitesの画面への番号表示や並び替えは未実装であり、今回の変更でサイトを公開・デプロイしない。
+
+## 根拠の確認と公開候補の管理
+
+記事更新日と根拠の確認日を分けて管理する。[記事契約](CONTENT.md)の任意の出典台帳を利用し、次のコマンドで一覧を確認する。
+
+~~~powershell
+python scripts/wiki.py sources
+python scripts/wiki.py sources --article-id ARTICLE_UUID
+python scripts/wiki.py backlinks --path docs/index.md
+~~~
+
+backlinksのpathは対象リポジトリ内の実在ファイルへ置き換える。Privateではprojects配下などを指定できる。
+
+公開候補は元の保管場所のまま選択できる。public/approvedの確認と、明示したdocs配下の宛先へのリンク変換を経て計画を生成する。既公開の参照先は同じUUIDの宛先版を依存先として固定し、再転送しない。元側もpublic/approvedであることが必要。計画schema v3の承認・依存先確認は[公開手順](PUBLICATION.md)を参照する。

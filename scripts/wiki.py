@@ -13,8 +13,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from classifications import (REGISTRY, RegistryError, allocate, atomic_update, empty_registry,
-                             load_registry, numeric_key, registry_hash, retire,
+                             load_registry, numeric_key, registry_hash, retire, rename,
                              validate_article_classification, validate_evolution)
+from provenance import REGISTRY as SOURCE_REGISTRY, validate_sources
 
 PRIVATE_ROOTS = {"inbox", "memory", "projects", "research", "daily", "publish-candidates"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
@@ -25,6 +26,7 @@ PUBLIC_SCAFFOLD = {
     "scripts/wiki.py", "tests/test_wiki.py", "templates/article.md.template",
     ".github/pull_request_template.md", "assets/.gitkeep",
     REGISTRY, "scripts/classifications.py", "tests/test_classifications.py",
+    SOURCE_REGISTRY, "scripts/provenance.py", "tests/test_provenance.py",
 }
 FIELDS = {"id", "title", "category", "classification", "tags", "status", "visibility",
           "created", "updated", "evidence"}
@@ -173,24 +175,56 @@ def frontmatter(value: str) -> tuple[dict, str]:
         raise Invalid("dates must be YYYY-MM-DD with created <= updated") from exc
     return metadata, "\n".join(lines[end + 1:])
 
-def prose(body: str) -> str:
-    # Fences and inline code are literals, not navigable links.
-    output = []
-    fence = None
-    for line in body.splitlines():
-        marker = re.match(r"^\s{0,3}(" + chr(96) + r"{3,}|~{3,})", line)
-        if marker:
-            token = marker[1]
-            if fence is None:
-                fence = token
-            elif token[0] == fence[0] and len(token) >= len(fence):
+def prose_mask(body: str) -> str:
+    """Mask code without changing offsets; shared by validation and relocation."""
+    output = list(body)
+    def mask(start, end):
+        for position in range(start, end):
+            if output[position] not in "\r\n":
+                output[position] = " "
+    def inline(start, end):
+        runs = list(re.finditer(r"(?<!`)(`+)(?!`)", body[start:end]))
+        next_run, seen = {}, {}
+        for index in range(len(runs) - 1, -1, -1):
+            length = len(runs[index][0])
+            if length in seen:
+                next_run[index] = seen[length]
+            seen[length] = index
+        index = 0
+        while index < len(runs):
+            if index in next_run:
+                closing = next_run[index]
+                mask(start + runs[index].start(), start + runs[closing].end())
+                index = closing + 1
+            else:
+                index += 1
+    fence, offset, paragraph = None, 0, 0
+    for line in body.splitlines(keepends=True):
+        plain = line.rstrip("\r\n")
+        if fence is not None:
+            mask(offset, offset + len(line))
+            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t]*", plain):
                 fence = None
-            continue
-        if fence is None:
-            output.append(line)
+            paragraph = offset + len(line)
+        else:
+            marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", plain)
+            if marker and (marker[1][0] != "`" or "`" not in marker[2]):
+                inline(paragraph, offset)
+                fence = marker[1]
+                mask(offset, offset + len(line))
+                paragraph = offset + len(line)
+            elif not plain.strip():
+                inline(paragraph, offset)
+                paragraph = offset + len(line)
+        offset += len(line)
     if fence is not None:
         raise Invalid("unclosed code fence")
-    return re.sub("(" + chr(96) + r"+).*?\1", "", "\n".join(output))
+    inline(paragraph, len(body))
+    return "".join(output)
+
+
+def prose(body: str) -> str:
+    return prose_mask(body)
 
 def links(body: str) -> list[tuple[bool, str]]:
     visible = prose(body)
@@ -241,7 +275,7 @@ def article_path(path: str, role: str) -> bool:
     return path.endswith(".md") and path.split("/")[0] in (PRIVATE_ROOTS if role == "private" else {"docs"})
 
 def validate(files: dict[str, bytes], role: str) -> list[str]:
-    errors, ids, folded, bodies = [], {}, {}, {}
+    errors, ids, folded, bodies, articles = [], {}, {}, {}, {}
     if role not in {"private", "public"}:
         return ["wiki.json: role must be private or public"]
     try:
@@ -285,9 +319,15 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
                         ids[meta["id"]] = name
                         if role == "public" and (meta["visibility"] != "public" or meta["status"] != "approved"):
                             raise Invalid("public articles require visibility public and status approved")
+                        articles[name] = meta
                     bodies[name] = body
         except (Invalid, ValueError) as exc:
             errors.append(f"{name}: {exc}")
+    if SOURCE_REGISTRY in files:
+        try:
+            validate_sources(files[SOURCE_REGISTRY], articles)
+        except ValueError as exc:
+            errors.append(f"{SOURCE_REGISTRY}: {exc}")
     referenced_assets = set()
     for name, body in bodies.items():
         try:
@@ -333,13 +373,17 @@ def check_registry_base(root: Path, data: bytes, base_ref: str | None = None) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "new-id", "classify-list", "classify-add", "classify-retire"])
+    parser.add_argument("command", choices=["check", "new-id", "classify-list", "classify-add", "classify-retire", "classify-rename", "sources", "backlinks"])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--base-ref", help="registry history base; defaults to local origin/main when available")
     parser.add_argument("--parent", help="root, major code, or middle code")
     parser.add_argument("--name", help="classification label")
-    parser.add_argument("--code", help="classification code to retire")
+    parser.add_argument("--code", help="classification code to retire or rename")
     parser.add_argument("--expect", help="SHA-256 returned by classify-list")
+    parser.add_argument("--reason", help="reason for classification rename")
+    parser.add_argument("--date", help="explicit rename date YYYY-MM-DD")
+    parser.add_argument("--article-id", help="filter sources by article UUID")
+    parser.add_argument("--path", help="repository-relative path for backlinks")
     args = parser.parse_args()
     if args.command == "new-id":
         print(uuid.uuid4())
@@ -354,16 +398,20 @@ def main() -> int:
             registry["nodes"].sort(key=lambda node: numeric_key(node["code"]))
             print(json.dumps({"sha256": registry_hash(files[REGISTRY]), **registry}, ensure_ascii=False, indent=2))
             return 0
-        if args.command in {"classify-add", "classify-retire"}:
+        if args.command in {"classify-add", "classify-retire", "classify-rename"}:
             if args.command == "classify-add":
                 if args.parent is None or args.name is None:
                     raise Invalid("classify-add requires --parent and --name")
                 parent = "" if args.parent == "root" else args.parent
                 transform = lambda registry: allocate(registry, parent, args.name)
-            else:
+            elif args.command == "classify-retire":
                 if args.code is None:
                     raise Invalid("classify-retire requires --code")
                 transform = lambda registry: retire(registry, args.code)
+            else:
+                if any(value is None for value in (args.code, args.name, args.reason, args.date)):
+                    raise Invalid("classify-rename requires --code, --name, --reason and --date")
+                transform = lambda registry: rename(registry, args.code, args.name, args.reason, args.date)
             def review(data):
                 proposed = working_files(args.root)
                 proposed[REGISTRY] = data
@@ -376,6 +424,34 @@ def main() -> int:
             return 0
         errors = validate(files, config["role"])
         check_registry_base(args.root, files[REGISTRY], args.base_ref)
+        if not errors and args.command == "sources":
+            articles = {name: frontmatter(text(data))[0] for name, data in files.items()
+                        if article_path(name, config["role"])}
+            registry = (validate_sources(files[SOURCE_REGISTRY], articles)
+                        if SOURCE_REGISTRY in files else {"articles": []})
+            by_id = {entry["article_id"]: entry["sources"] for entry in registry["articles"]}
+            if args.article_id and args.article_id not in {meta["id"] for meta in articles.values()}:
+                raise Invalid("unknown article UUID")
+            rows = [{"article_id": meta["id"], "path": name, "title": meta["title"],
+                     "updated": meta["updated"], "sources": by_id.get(meta["id"], [])}
+                    for name, meta in sorted(articles.items())
+                    if not args.article_id or meta["id"] == args.article_id]
+            print(json.dumps({"schema_version": 1, "articles": rows}, ensure_ascii=False, indent=2))
+            return 0
+        if not errors and args.command == "backlinks":
+            if not args.path or not safe_path(args.path) or args.path not in files:
+                raise Invalid("backlinks requires --path naming an existing repository file")
+            refs = []
+            for name, data in sorted(files.items()):
+                if not name.endswith(".md") or (config["role"] == "private" and name.startswith("docs/reference/")):
+                    continue
+                body = frontmatter(text(data))[1] if article_path(name, config["role"]) else text(data)
+                for image, url in links(body):
+                    target, _ = target_path(name, url, image)
+                    if target == args.path:
+                        refs.append({"source_path": name, "url": url, "image": image})
+            print(json.dumps({"path": args.path, "references": refs}, ensure_ascii=False, indent=2))
+            return 0
     except (Invalid, KeyError, ValueError, OSError) as exc:
         print("FAIL: " + str(exc), file=sys.stderr)
         return 1

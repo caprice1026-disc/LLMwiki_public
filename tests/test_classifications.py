@@ -10,7 +10,7 @@ from pathlib import Path
 from test_wiki import ARTICLE_ID, SECOND_ID, article, base, registry_fixture
 from classifications import (REGISTRY, RegistryError, allocate, atomic_update, empty_registry,
                              encode_registry, load_registry, numeric_key, registry_hash,
-                             retire, validate_evolution, validate_registry)
+                             rename, retire, validate_evolution, validate_registry)
 from wiki import check_registry_base, git, validate
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
@@ -111,6 +111,153 @@ class ClassificationTests(unittest.TestCase):
         registry = load_registry(registry_fixture())
         with self.assertRaises(RegistryError):
             allocate(registry, "1-1", "introduction")
+
+    def test_first_rename_upgrades_v1_and_preserves_identity_and_counters(self):
+        old = load_registry(registry_fixture())
+        before = copy.deepcopy(old)
+        updated, code = rename(old, "1-1-1", "Getting started", "Clarify scope", "2026-11-12")
+        self.assertEqual(old, before)
+        self.assertEqual(old["schema_version"], 1)
+        self.assertNotIn("rename_history", old)
+        self.assertEqual(updated["schema_version"], 2)
+        self.assertEqual(code, "1-1-1")
+        self.assertEqual(updated["revision"], old["revision"] + 1)
+        self.assertEqual(updated["next"], old["next"])
+        for original, current in zip(old["nodes"], updated["nodes"]):
+            self.assertEqual({k: v for k, v in original.items() if k != "name"},
+                             {k: v for k, v in current.items() if k != "name"})
+        self.assertEqual(updated["rename_history"], [{"code": code, "old_name": "Introduction",
+                                                    "new_name": "Getting started", "reason": "Clarify scope",
+                                                    "date": "2026-11-12"}])
+        self.assertEqual(load_registry(encode_registry(updated)), updated)
+        self.assertEqual(load_registry(encode_registry(old)), old)
+        validate_evolution(old, updated)
+
+    def test_repeated_renames_and_other_operations_keep_the_history(self):
+        old = load_registry(registry_fixture())
+        first, _ = rename(old, "1-1-1", "First name", "First revision", "2026-11-12")
+        second, _ = rename(first, "1", "Knowledge", "Clarify root", "2026-11-12")
+        third, _ = rename(second, "1-1-1", "Final name", "Second revision", "2026-11-13")
+        updated, code = allocate(third, "1-1", "Second topic")
+        updated, _ = retire(updated, code)
+        self.assertEqual(updated["rename_history"][:1], first["rename_history"])
+        self.assertEqual(updated["rename_history"][-1]["old_name"], "First name")
+        self.assertEqual(updated["revision"], old["revision"] + 5)
+        validate_evolution(old, updated)
+        validate_evolution(first, updated)
+        validate_evolution(third, updated)
+
+    def test_rename_requires_a_real_date_and_trimmed_reason(self):
+        registry = load_registry(registry_fixture())
+        for reason in ("", " ", " leading", "trailing ", "two\nlines", "two\u2028lines", None):
+            with self.subTest(reason=reason), self.assertRaisesRegex(RegistryError, "reason"):
+                rename(registry, "1-1-1", "New", reason, "2026-11-12")
+        for date in ("2026-02-30", "2026-1-12", "0000-01-01", "2026-11-12T00:00:00", None):
+            with self.subTest(date=date), self.assertRaisesRegex(RegistryError, "date"):
+                rename(registry, "1-1-1", "New", "Clarify scope", date)
+
+    def test_rename_rejects_retired_missing_duplicate_and_unchanged_names(self):
+        registry = load_registry(registry_fixture())
+        with self.assertRaisesRegex(RegistryError, "change"):
+            rename(registry, "1-1-1", "Introduction", "No change", "2026-11-12")
+        with self.assertRaisesRegex(RegistryError, "active"):
+            rename(registry, "9", "New", "Missing", "2026-11-12")
+        retired, _ = retire(registry, "1-1-1")
+        with self.assertRaisesRegex(RegistryError, "active"):
+            rename(retired, "1-1-1", "New", "Retired", "2026-11-12")
+        siblings, _ = allocate(registry, "1-1", "Other")
+        with self.assertRaisesRegex(RegistryError, "duplicate active"):
+            rename(siblings, "1-1-1", "OTHER", "Duplicate", "2026-11-12")
+
+    def test_v2_rejects_malformed_or_disconnected_history(self):
+        old = load_registry(registry_fixture())
+        renamed, _ = rename(old, "1-1-1", "First", "Clarify", "2026-11-12")
+        renamed, _ = rename(renamed, "1-1-1", "Final", "Clarify again", "2026-11-12")
+        for field, value in (("code", "9"), ("reason", ""), ("date", "2026-02-30"),
+                             ("old_name", "Different start"), ("new_name", "Different end")):
+            invalid = copy.deepcopy(renamed)
+            invalid["rename_history"][1][field] = value
+            with self.subTest(field=field), self.assertRaises(RegistryError):
+                validate_registry(invalid)
+        invalid = copy.deepcopy(renamed)
+        invalid["rename_history"][0]["extra"] = "unexpected"
+        with self.assertRaises(RegistryError):
+            validate_registry(invalid)
+        invalid = copy.deepcopy(renamed)
+        invalid["revision"] -= 1
+        with self.assertRaisesRegex(RegistryError, "revision"):
+            validate_registry(invalid)
+        invalid = copy.deepcopy(renamed)
+        invalid["nodes"][-1]["name"] = "Unrecorded"
+        with self.assertRaisesRegex(RegistryError, "does not match"):
+            validate_registry(invalid)
+
+    def test_evolution_rejects_direct_name_changes_and_v1_upgrade_with_false_origin(self):
+        old = load_registry(registry_fixture())
+        edited = copy.deepcopy(old)
+        edited["nodes"][-1]["name"] = "Unrecorded"
+        with self.assertRaisesRegex(RegistryError, "without rename history"):
+            validate_evolution(old, edited)
+        upgraded, _ = rename(old, "1-1-1", "New", "Clarify", "2026-11-12")
+        upgraded["rename_history"][0]["old_name"] = "Invented origin"
+        validate_registry(upgraded)
+        with self.assertRaisesRegex(RegistryError, "rename conflict"):
+            validate_evolution(old, upgraded)
+
+    def test_evolution_rejects_history_tampering_deletion_and_schema_rollback(self):
+        old = load_registry(registry_fixture())
+        first, _ = rename(old, "1-1-1", "First", "Clarify", "2026-11-12")
+        second, _ = rename(first, "1-1-1", "Final", "Clarify again", "2026-11-12")
+        edited = copy.deepcopy(second)
+        edited["rename_history"][0]["reason"] = "Rewrite past reasoning"
+        validate_registry(edited)
+        with self.assertRaisesRegex(RegistryError, "modified or deleted"):
+            validate_evolution(first, edited)
+        deleted = copy.deepcopy(second)
+        deleted["rename_history"] = deleted["rename_history"][1:]
+        deleted["revision"] -= 1
+        validate_registry(deleted)
+        with self.assertRaisesRegex(RegistryError, "modified or deleted"):
+            validate_evolution(first, deleted)
+        rollback = copy.deepcopy(first)
+        rollback.pop("rename_history")
+        rollback["schema_version"] = 1
+        rollback["revision"] -= 1
+        validate_registry(rollback)
+        with self.assertRaisesRegex(RegistryError, "schema cannot move backwards"):
+            validate_evolution(first, rollback)
+
+    def test_evolution_rejects_rename_after_base_retirement(self):
+        old = load_registry(registry_fixture())
+        retired, _ = retire(old, "1-1-1")
+        renamed, _ = rename(old, "1-1-1", "New", "Clarify", "2026-11-12")
+        renamed, _ = retire(renamed, "1-1-1")
+        with self.assertRaisesRegex(RegistryError, "retired classification cannot be renamed"):
+            validate_evolution(retired, renamed)
+
+    def test_independent_checkout_renames_cannot_replace_accepted_history(self):
+        old = load_registry(registry_fixture())
+        accepted, _ = rename(old, "1-1-1", "Accepted", "Accepted reason", "2026-11-12")
+        other, _ = rename(old, "1-1-1", "Other", "Concurrent reason", "2026-11-12")
+        validate_evolution(old, accepted)
+        validate_evolution(old, other)
+        with self.assertRaisesRegex(RegistryError, "modified or deleted"):
+            validate_evolution(accepted, other)
+
+    def test_atomic_rename_rejects_stale_hash_and_cleans_temporary_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / REGISTRY
+            before = registry_fixture()
+            path.write_bytes(before)
+            transform = lambda r: rename(r, "1-1-1", "New", "Clarify", "2026-11-12")
+            result = atomic_update(path, registry_hash(before), transform, load_registry)
+            saved = path.read_bytes()
+            self.assertEqual(result["sha256"], registry_hash(saved))
+            self.assertEqual(load_registry(saved)["rename_history"][0]["new_name"], "New")
+            with self.assertRaisesRegex(RegistryError, "stale"):
+                atomic_update(path, registry_hash(before), transform, load_registry)
+            self.assertEqual(path.read_bytes(), saved)
+            self.assertEqual([p.name for p in path.parent.iterdir()], [REGISTRY])
 
     def test_stale_hash_and_lock_refuse_writes(self):
         with tempfile.TemporaryDirectory() as tmp:

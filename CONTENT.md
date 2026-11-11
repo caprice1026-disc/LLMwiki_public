@@ -1,4 +1,4 @@
-# 記事・リンク・添付の契約 v2
+# 記事・リンク・添付の契約 v3
 
 GitHub Markdownが正本。Python 3.10以上の標準ライブラリだけで検証する最小仕様であり、完全なYAML/Markdownパーサーではない。
 
@@ -25,15 +25,31 @@ privateの対象は `inbox/`、`memory/`、`projects/`、`research/`、`daily/`�
 
 public記事は `visibility: public` と `status: approved` が必須。実記事の承認には別途人間の証跡が必要。公開された実サイトの状態とstatusを混同しない。
 
+## 出典台帳
+
+任意の `source-registry.json` で、記事更新日とは独立に根拠の確認日・対象版・再現状態を持つ。台帳がない既存リポジトリも有効。schema_versionは1、articlesは配列で、各要素にarticle_idとsources配列を持つ。
+
+sourcesの各要素は `url, ref, checked, reproduction` の4キー。urlは認証情報を含まないhttp/https URL、refは確認した版（Git資料では完全なcommit SHA）、checkedは実在するYYYY-MM-DD。reproductionは `not-run / reproduced / failed / unavailable`。順に、再実行していない、自ら再現した、再現に失敗した、必要資料が得られない、を表す。原資料に成功と書かれているだけではreproducedにしない。
+
+記事UUIDの存在、台帳内の重複記事、同じ記事内の重複url/ref、各値と未知キーをcheckで検証する。複数出典や異なる版を記録できる。部分登録を認め、未登録と確認済みを混同しない。記事のupdatedを変えてもcheckedは変えない。
+
+`python scripts/wiki.py sources` で未登録記事も含む一覧をJSON表示する。`--article-id UUID` で1件に絞り込める。外部資料の更新確認・ダウンロードは自動実行しない。
+
+private/publicの台帳は独立。公開計画はprivateの出典台帳を転送しない。Publicで必要な出典は本文の承認済みリンクまたは独立にレビューした出典台帳として管理する。
+
 ## 分類台帳
 
-`classification-registry.json` にcode、分類ノード固有のid、name、retiredを保持する。各親のnext counterは1から始まり、登録ごとに増える。廃止時はノードを消さずretiredにする。revisionは登録と廃止の回数を保持する。ノードのid・番号・名前は不変で、削除・再利用は不可。
+`classification-registry.json` にcode、分類ノード固有のid、name、retiredを保持する。各親のnext counterは1から始まり、登録ごとに増える。廃止時はノードを消さずretiredにする。ノードのid・番号は不変で、削除・再利用は不可。
+
+旧schema v1はそのまま読める。初回の `classify-rename` でv2へ移行し、rename_historyにcode / old_name / new_name / reason / dateを追記する。revisionは登録・廃止・改名の総数。期待SHA・排他lock・base比較の下で改名し、旧履歴の改変や削除、履歴なしの名前変更、v1への巻戻し、廃止分類の改名、同じ親の現役分類名との衝突を拒否する。改名だけでは記事のUUID・分類番号を変えない。
 
 台帳変更はCLIの排他lock・期待SHA・原子的置換を通す。origin/mainとの履歴比較で、同一codeを異なるノードとして採番した衝突や履歴の欠落を検出する。数値タプルでソートし、通常pushで共有mainに受理された登録順を正式な順とする。複数checkout間の予約サーバーはないため、ローカル番号は反映前には仮番号。[READMEの採番・競合手順](README.md)に従う。
 
 private/publicの台帳は独立。公開側には公開可能な分類名だけを登録する。公開計画でtarget_classificationを明示し、記事UUIDを維持しながら出力の分類番号を変換する。privateの台帳や名前はコピーしない。廃止済み分類を使えるのはprivateのarchived記事だけで、公開対象は有効な小分類を必要とする。
 
 ## 相対リンク
+
+移動・改名前は `python scripts/wiki.py backlinks --path projects/example.md` で被参照箇所をJSON表示できる。public側ではdocs配下のパスを指定する。通常の運用Markdownも調べ、コード内のリンク文字列と非公開のdocs/reference原資料は除く。このコマンド自体は移動・書換えをしない。
 
 `[表示名](../category/article.md)` のインライン形式を用いる。ファイル名は小文字ASCIIのslugを推奨し、拡張子を含める。パスは大文字小文字も一致させる。日本語の本文と見出しは利用可能。
 

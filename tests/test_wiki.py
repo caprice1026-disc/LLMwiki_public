@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,54 @@ def base():
     return {"wiki.json": b'{"schema_version":1,"role":"public"}', REGISTRY: registry_fixture(), "docs/index.md": article()}
 
 class WikiValidation(unittest.TestCase):
+    def test_source_registry_is_optional_and_validated_for_both_roles(self):
+        for role, path in [("public", "docs/index.md"), ("private", "projects/index.md")]:
+            files = {REGISTRY: registry_fixture(), path: article()}
+            self.assertEqual(validate(files, role), [])
+            sources = {"schema_version": 1, "articles": [{"article_id": ARTICLE_ID, "sources": [
+                {"url": "https://example.org/research", "ref": "v1", "checked": "2026-10-01", "reproduction": "not-run"}
+            ]}]}
+            files["source-registry.json"] = json.dumps(sources).encode()
+            self.assertEqual(validate(files, role), [])
+            sources["articles"][0]["article_id"] = SECOND_ID
+            files["source-registry.json"] = json.dumps(sources).encode()
+            self.assertTrue(any("source-registry.json" in e for e in validate(files, role)))
+
+    def test_sources_backlinks_and_rename_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git(repo, "init", "--quiet")
+            (repo / "projects").mkdir()
+            (repo / "wiki.json").write_text('{"schema_version":1,"role":"private"}', encoding="utf-8")
+            (repo / REGISTRY).write_bytes(registry_fixture())
+            (repo / "projects/one.md").write_bytes(article("# Example\n"))
+            (repo / "projects/two.md").write_bytes(article(
+                "[One](one.md#example)\n`[Literal](one.md)`\n", article_id=SECOND_ID))
+            script = Path(__file__).resolve().parents[1] / "scripts/wiki.py"
+            def run(*args):
+                result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *args,
+                                         "--root", str(repo)], capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return json.loads(result.stdout)
+            empty = run("sources", "--article-id", ARTICLE_ID)
+            self.assertEqual(empty["articles"][0]["sources"], [])
+            source = {"url": "https://example.org/source", "ref": "v1", "checked": "2026-10-01", "reproduction": "not-run"}
+            (repo / "source-registry.json").write_text(json.dumps({"schema_version": 1, "articles": [
+                {"article_id": ARTICLE_ID, "sources": [source]}]}), encoding="utf-8")
+            listed = run("sources", "--article-id", ARTICLE_ID)["articles"][0]
+            self.assertEqual(listed["updated"], "2026-11-10")
+            self.assertEqual(listed["sources"][0]["checked"], "2026-10-01")
+            refs = run("backlinks", "--path", "projects/one.md")["references"]
+            self.assertEqual(refs, [{"source_path": "projects/two.md", "url": "one.md#example", "image": False}])
+            before = run("classify-list")
+            renamed = run("classify-rename", "--code", "1-1-1", "--name", "New name",
+                          "--reason", "Clearer label", "--date", "2026-11-12", "--expect", before["sha256"])
+            after = run("classify-list")
+            self.assertEqual(renamed["code"], "1-1-1")
+            self.assertEqual(after["nodes"][-1]["id"], before["nodes"][-1]["id"])
+            self.assertEqual(after["rename_history"][-1]["new_name"], "New name")
+            self.assertEqual(after["next"], before["next"])
+
     def test_public_minimum(self):
         self.assertEqual(validate(base(), "public"), [])
 
@@ -104,6 +153,19 @@ class WikiValidation(unittest.TestCase):
         files = base()
         files["docs/index.md"] = article(body)
         self.assertEqual(validate(files, "public"), [])
+
+    def test_multiline_code_and_fence_text_are_literals(self):
+        bodies = [
+            "`literal begins\n[Hidden](missing.md)\nliteral ends`\n",
+            "~~~text\n~~~not-a-closing-fence\n[Hidden](missing.md)\n~~~also-not-closing\n~~~\n",
+            "``code with ` inside\n[Hidden](missing.md)``\n",
+        ]
+        for body in bodies:
+            files = base()
+            files["docs/index.md"] = article(body)
+            self.assertEqual(validate(files, "public"), [], body)
+        files["docs/index.md"] = article(bodies[0] + "[Visible](missing.md)\n")
+        self.assertTrue(any("missing link" in error for error in validate(files, "public")))
 
     def test_unsupported_markdown_is_rejected(self):
         for body in ['<img src="hidden.png">', "[link][ref]\n[ref]: secret.md", "[[wiki]]",
