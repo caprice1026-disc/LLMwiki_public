@@ -1,0 +1,82 @@
+import { execFileSync, spawn } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { parseArgs } from "node:util";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const python = process.env.WIKI_PYTHON || "python";
+const { positionals, values } = parseArgs({ allowPositionals: true, options: {
+  site: { type: "string" }, source: { type: "string" }, port: { type: "string", default: "4321" },
+  output: { type: "string" },
+} });
+const command = positionals[0];
+const output = resolve(root, values.output || "dist");
+const manifestPath = output === join(root, "dist") ? join(root, ".generated/site-manifest.json") : output + ".manifest.json";
+const env = { ...process.env, PATH: dirname(process.execPath) + sepForPath() + process.env.PATH,
+  PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1", WIKI_NODE: process.execPath };
+function sepForPath() { return process.platform === "win32" ? ";" : ":"; }
+function pythonRun(args, capture = false) {
+  return execFileSync(python, ["-X", "utf8", "-B", ...args], { cwd: root, env, stdio: capture ? "pipe" : "inherit", encoding: "utf8" });
+}
+function removeOwned(path) {
+  const full = resolve(path);
+  if (full !== join(root, "dist") && !full.startsWith(join(root, ".generated") + sep)) throw new Error("unsafe generated path");
+  if (existsSync(full) && realpathSync(full) !== full) throw new Error("generated output must not be a symlink");
+  rmSync(full, { recursive: true, force: true });
+}
+function verify(dist, manifest) {
+  for (const name of ["index.html", "index.md", "llms.txt", "llms-full.txt", "api/docs/pages.json"]) {
+    if (!existsSync(join(dist, name))) throw new Error("missing static artifact: " + name);
+  }
+  const full = readFileSync(join(dist, "llms-full.txt"), "utf8");
+  for (const page of manifest.pages) {
+    const route = page.route.replace(/^\//, "");
+    const html = readFileSync(join(dist, route, "index.html"), "utf8");
+    const md = readFileSync(join(dist, route ? route + ".md" : "index.md"), "utf8");
+    const escapedTitle = page.title.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+    if (!(html.includes(page.title) || html.includes(escapedTitle)) || !(md.includes(page.title) || md.includes(JSON.stringify(page.title))) || !full.includes(page.title)) {
+      throw new Error("page missing from HTML/Markdown/llms-full: " + page.source);
+    }
+    if ((html.match(/<h1(?:\s|>)/g) || []).length !== 1) throw new Error("expected a single page heading: " + page.source);
+  }
+  for (const name of manifest.assets) if (!existsSync(join(dist, name))) throw new Error("missing asset: " + name);
+  console.log(`Verified static HTML, Markdown and LLM artifacts for ${manifest.pages.length} page(s).`);
+}
+try {
+  if (command === "build") {
+    const [major, minor, patch] = process.versions.node.split(".").map(Number);
+    if (major < 22 || (major === 22 && (minor < 23 || (minor === 23 && patch < 4)))) throw new Error("Node.js >=22.23.4 is required");
+    const site = new URL(values.site || process.env.WIKI_SITE_URL || "http://127.0.0.1:4321");
+    if (!/^https?:$/.test(site.protocol) || site.username || site.password || site.search || site.hash || site.pathname !== "/") throw new Error("site must be an HTTP(S) origin without credentials or a path");
+    const build = join(root, ".generated", "public-build-" + randomUUID());
+    const manifest = JSON.parse(pythonRun(["scripts/public_site.py", "--root", resolve(values.source || root), "--output", build], true));
+    copyFileSync(join(root, "blume.config.ts"), join(build, "blume.config.ts"));
+    writeFileSync(join(build, "package.json"), JSON.stringify({ private: true, type: "module" }));
+    execFileSync(process.execPath, [join(root, "node_modules/blume/bin/blume.mjs"), "build"], {
+      cwd: build, env: { ...env, WIKI_PREPARED: "1", WIKI_SITE_URL: site.origin }, stdio: "inherit",
+    });
+    verify(join(build, "dist"), manifest);
+    removeOwned(output);
+    mkdirSync(dirname(output), { recursive: true });
+    renameSync(join(build, "dist"), output);
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    removeOwned(build);
+    console.log(`Built ${output} from the validated Public Wiki export.`);
+  } else if (command === "preview") {
+    if (!existsSync(join(output, "index.html"))) throw new Error("Run npm run build first");
+    const server = spawn(python, [join(root, "scripts/serve_public.py"), "--port", values.port, "--directory", output], { cwd: root, env, stdio: "inherit" });
+    console.log(`Public Wiki preview: http://127.0.0.1:${values.port}/`);
+    server.on("exit", code => { process.exitCode = code || 0; });
+    for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
+  } else if (command === "verify") {
+    verify(output, JSON.parse(readFileSync(manifestPath, "utf8")));
+  } else if (command === "test") {
+    env.RUN_SITE_INTEGRATION = "1";
+    pythonRun(["-m", "unittest", "discover", "-s", "tests", "-p", "test_public_site.py", "-v"]);
+  } else throw new Error("Usage: npm run build | preview | verify");
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

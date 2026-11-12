@@ -1,0 +1,14 @@
+{
+  "name": "llmwiki-public",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.23.4", "npm": ">=10" },
+  "scripts": {
+    "build": "node scripts/site.mjs build",
+    "preview": "node scripts/site.mjs preview",
+    "verify": "node scripts/site.mjs verify",
+    "test:site": "node scripts/site.mjs test",
+    "test": "python -B -m unittest discover -s tests"
+  },
+  "devDependencies": { "blume": "2.2.7" }
+}

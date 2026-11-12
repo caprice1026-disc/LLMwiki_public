@@ -2,7 +2,7 @@
 
 一般公開可能な記事だけを保管するWikiソース。GitHubリポジトリ自体はPrivateを維持する。GitHub Markdownが正本。
 
-現在は汎用scaffoldとテンプレートのみ。個人的な知識・会話・原設計資料・公開申請記録・非公開Git履歴は含めない。サイトのビルド・デプロイは未実装。
+Blume 2.2.7で静的Wikiを生成し、ローカルで閲覧できる。個人的な知識・会話・原設計資料・公開申請記録・非公開Git履歴は含めない。公開ホストへの接続は未実施。
 
 ## 使い始める
 
@@ -10,6 +10,7 @@
 - [記事・リンク・添付の契約](CONTENT.md)
 - [公開承認の手順](PUBLICATION.md)
 - [検証コマンドと制限](VALIDATION.md)
+- [ビルド・ローカル閲覧・LLM向け取得](BUILD.md)
 - [記事テンプレート](templates/article.md.template)
 - [Wikiの入口](docs/index.md)
 - [次工程](TODO.md)
@@ -29,9 +30,9 @@ python -m unittest discover -s tests -v
 
 記事追加は人間の承認とファイル単位の照合を経て行う。テンプレートはdraftから始め、完成前の実記事をここへ保存しない。入口ページのapprovedは汎用scaffoldの記述状態であり、実サイト公開や実記事の承認を示さない。
 
-Publicの閲覧画面はBlumeで静的HTMLを生成し、他のLLMがJavaScript実行やログインなしで読める構成を予定する。公式Blumeは静的HTML・検索索引・Markdown・llms.txt / llms-full.txtの生成に対応する（[公式README](https://github.com/haydenbleasel/blume)、2026-11-12確認）。承認済み記事を.wikiignoreで絞ったexport-siteの出力だけをビルド入力にする。
+Publicの閲覧画面はBlumeで静的HTMLを生成し、他のLLMがJavaScript実行やログインなしで読める構成にする。公式Blumeは静的HTML・検索索引・Markdown・llms.txt / llms-full.txtの生成に対応する（[公式README](https://github.com/haydenbleasel/blume)、2026-11-12確認）。承認済み記事を.wikiignoreで絞ったexport-siteの出力だけをビルド入力にする。
 
-本リポジトリにはBlumeのインストール・設定・ビルド・デプロイはまだ入っていない。導入時にバージョンを固定し、HTML本文とLLM向け出力を確認する。ActionsやCloudflareの接続も別工程。
+検証とexport-siteを経由するbuildコマンドでBlumeを実行する。HTML、検索データ、Markdown、llms.txt、llms-full.txt、JSON APIを同じ表示記事から生成する。ActionsやCloudflareの接続は別工程。[実行手順](BUILD.md)を参照。
 
 ## プロジェクトごとの整理
 

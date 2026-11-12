@@ -211,6 +211,8 @@ tempCodeRunnerFile.py
 .local/
 .generated/
 search-index/
+node_modules/
+.blume/
 *.pem
 *.key
 Thumbs.db

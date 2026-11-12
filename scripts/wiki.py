@@ -19,6 +19,9 @@ PRIVATE_ROOTS = {"inbox", "memory", "projects", "research", "daily", "publish-ca
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 PRIVATE_ASSET_EXTS = IMAGE_EXTS | {".pdf", ".txt"}
 PUBLIC_SCAFFOLD = {
+    "package.json", "package-lock.json", "blume.config.ts", "BUILD.md",
+    "scripts/site.mjs", "scripts/public_site.py", "tests/test_public_site.py",
+    "scripts/serve_public.py",
     ".wikiignore", "scripts/wiki_visibility.py", "tests/test_visibility.py", "tests/wikiignore-cases.json",
     ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "CONTENT.md",
     "PUBLICATION.md", "VALIDATION.md", "TODO.md", "wiki.json",

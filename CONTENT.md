@@ -82,4 +82,4 @@ python scripts/wiki.py export-site --output .generated/site-preview
 
 site-filesは表示用Markdown・添付の一覧を返す。export-siteは検証後、同じ一覧の内容だけを新規ディレクトリへ書き出す。以前の非表示ファイルが残らないよう、既存の出力ディレクトリは再利用しない。ビルドごとに新しい出力先を使う。元の記事や除外ファイルは削除しない。
 
-PublicのBlume導入時はこの出力を入力にし、除外ファイルがHTML・検索索引・Markdown・llms.txtへ混入しないようにする。Blume自体が.wikiignoreを読むわけではない。Private Sitesでは同じcommitの設定を本文取得前に適用する。除外した記事への相対リンクは閲覧画面でリンクとして開けなくなる。Publicのビルド前には除外先への参照も整理する。
+PublicのBlumeビルドはこの出力のdocsと、表示記事が参照する添付だけを入力にする。除外ファイルをHTML・検索索引・Markdown・llms.txtへ含めず、表示記事に除外先へのリンクがあればビルドを失敗させる。Blume自体が.wikiignoreを読むわけではない。Private Sitesでは同じcommitの設定を本文取得前に適用し、除外した記事への相対リンクは閲覧画面で開けなくなる。
