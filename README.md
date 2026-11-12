@@ -29,7 +29,9 @@ python -m unittest discover -s tests -v
 
 記事追加は人間の承認とファイル単位の照合を経て行う。テンプレートはdraftから始め、完成前の実記事をここへ保存しない。入口ページのapprovedは汎用scaffoldの記述状態であり、実サイト公開や実記事の承認を示さない。
 
-Blumeは公式パッケージ・バージョン・設定確認まで未導入。ActionsやCloudflareの接続も別工程。ローカル検証に成功しても、push・マージ・一般公開を自動実行しない。
+Publicの閲覧画面はBlumeで静的HTMLを生成し、他のLLMがJavaScript実行やログインなしで読める構成を予定する。公式Blumeは静的HTML・検索索引・Markdown・llms.txt / llms-full.txtの生成に対応する（[公式README](https://github.com/haydenbleasel/blume)、2026-11-12確認）。承認済み記事を.wikiignoreで絞ったexport-siteの出力だけをビルド入力にする。
+
+本リポジトリにはBlumeのインストール・設定・ビルド・デプロイはまだ入っていない。導入時にバージョンを固定し、HTML本文とLLM向け出力を確認する。ActionsやCloudflareの接続も別工程。
 
 ## プロジェクトごとの整理
 

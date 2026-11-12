@@ -1,0 +1,44 @@
+[
+  {
+    "rules": "/*.md\n/docs/\n# comment\n",
+    "hidden": [
+      "README.md",
+      "AGENTS.md",
+      "docs/a.md",
+      "docs/deep/a.md"
+    ],
+    "visible": [
+      "projects/index.md",
+      "projects/docs/a.md",
+      "docs-old/a.md"
+    ]
+  },
+  {
+    "rules": "projects/**/draft?.md\nassets/*.png",
+    "hidden": [
+      "projects/draft1.md",
+      "projects/a/draft2.md",
+      "assets/a.png"
+    ],
+    "visible": [
+      "projects/a/draft12.md",
+      "assets/sub/a.png"
+    ]
+  },
+  {
+    "rules": "notes.md",
+    "hidden": [
+      "notes.md"
+    ],
+    "visible": [
+      "projects/notes.md"
+    ]
+  },
+  {
+    "rules": "",
+    "hidden": [],
+    "visible": [
+      "docs/index.md"
+    ]
+  }
+]

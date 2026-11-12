@@ -1,0 +1,5 @@
+# Wiki display exclusions (repository-root relative)
+/*.md
+/scripts/
+/tests/
+/templates/

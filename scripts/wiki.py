@@ -13,11 +13,13 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from provenance import REGISTRY as SOURCE_REGISTRY, validate_sources
+from wiki_visibility import compile_ignore, visible_files, export_site
 
 PRIVATE_ROOTS = {"inbox", "memory", "projects", "research", "daily", "publish-candidates"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 PRIVATE_ASSET_EXTS = IMAGE_EXTS | {".pdf", ".txt"}
 PUBLIC_SCAFFOLD = {
+    ".wikiignore", "scripts/wiki_visibility.py", "tests/test_visibility.py", "tests/wikiignore-cases.json",
     ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "CONTENT.md",
     "PUBLICATION.md", "VALIDATION.md", "TODO.md", "wiki.json",
     "scripts/wiki.py", "tests/test_wiki.py", "templates/article.md.template",
@@ -270,6 +272,10 @@ def article_path(path: str, role: str) -> bool:
 
 def validate(files: dict[str, bytes], role: str) -> list[str]:
     errors, ids, folded, bodies, articles = [], {}, {}, {}, {}
+    try:
+        compile_ignore(files.get(".wikiignore", b"").decode("utf-8"))
+    except ValueError as exc:
+        errors.append(".wikiignore: " + str(exc))
     if role not in {"private", "public"}:
         return ["wiki.json: role must be private or public"]
     for name, data in sorted(files.items()):
@@ -346,7 +352,8 @@ def validate(files: dict[str, bytes], role: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "new-id", "sources", "backlinks"])
+    parser.add_argument("command", choices=["check", "new-id", "sources", "backlinks", "site-files", "export-site"])
+    parser.add_argument("--output", type=Path, help="new directory for filtered site input")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--article-id", help="filter sources by article UUID")
     parser.add_argument("--path", help="repository-relative path for backlinks")
@@ -360,6 +367,15 @@ def main() -> int:
         if config.get("schema_version") != 1 or set(config) != {"schema_version", "role"}:
             raise Invalid("unsupported wiki.json schema")
         errors = validate(files, config["role"])
+        if not errors and args.command in {"site-files", "export-site"}:
+            if args.command == "export-site":
+                if not args.output:
+                    raise Invalid("export-site requires --output naming a new directory")
+                names = export_site(files, args.output)
+            else:
+                names = visible_files(files)
+            print(json.dumps({"files": names}, ensure_ascii=False, indent=2))
+            return 0
         if not errors and args.command == "sources":
             articles = {name: frontmatter(text(data))[0] for name, data in files.items()
                         if article_path(name, config["role"])}
