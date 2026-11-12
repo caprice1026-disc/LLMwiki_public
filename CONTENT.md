@@ -4,11 +4,11 @@ GitHub Markdownが正本。Python 3.10以上の標準ライブラリだけで検
 
 ## 記事の配置
 
-privateの対象は `inbox/`、`memory/`、`projects/`、`research/`、`daily/`、`publish-candidates/` のMarkdown。publicの対象は `docs/` のMarkdown。これらのフォルダでは全記事（indexも含む）にFrontmatterが必要。運用説明・テンプレート・原資料は記事として検索登録しない。
+privateの対象はルートの `index.md` と、`inbox/`、`memory/`、`projects/`、`research/`、`daily/`、`publish-candidates/` のMarkdown。publicの対象は `docs/` のMarkdown。すべての記事（indexも含む）にFrontmatterが必要。運用説明・テンプレート・原資料は記事として検索登録しない。
 
 公開対象の記事・添付は、それぞれ `docs/` と `assets/` だけに置く。publicには初期の運用ファイルの明示allowlistもある。新しいプログラム・設定の追加にはallowlist変更のレビューが必要。
 
-プロジェクトのフォルダに記事を置き、index.mdから案内する。記事が増えた場合はテーマごとのサブフォルダを作る。記事の識別にはUUID、表示にはtitle、案内には相対リンクを使う。
+最上位のインデックスから、プロジェクト・リサーチなどの入口へ進み、その下にプロジェクトやテーマのフォルダを置く。トップでは大分類とその直下の項目までを案内し、個別記事は各フォルダのindex.mdから案内する。各index.mdはフォルダ自体の入口であり、メニュー上で別記事として重複させない。Privateのトップはindex.md、Publicのトップはdocs/index.md。記事の識別にはUUID、表示にはtitle、案内には相対リンクを使う。
 
 ## Frontmatter
 
@@ -65,15 +65,15 @@ HTML、wikilink、参照形式リンク、画像の外部URL、空白や括弧�
 1行1パターン。空行と先頭が # の行は無視する。すべてリポジトリルート基準で、先頭の / は省略できる。末尾 / はフォルダ配下、* は / をまたがない文字列、** は階層をまたぐ文字列、? は / 以外の1文字。**/ は0階層にも一致する。大文字小文字は区別する。否定（!）、文字クラス、バックスラッシュのエスケープは未対応で、設定エラーにする。gitignoreの完全互換ではない。上限16 KB・256ルール・1行500文字。
 
 ~~~text
-# ルートの運用Markdown
-/*.md
+# 運用Markdown
+/README.md
 # 下書き
 projects/**/draft-*.md
 # 指定フォルダ全体
 projects/example/internal/
 ~~~
 
-Privateの初期設定はルートの運用Markdownとdocs等を除外する。Publicではdocsが記事領域なので、docs全体を除外しない。ファイルに一致する規則を削除すると表示対象へ戻る。設定ファイルがなければ追加の除外なし。隠しファイル・隠しフォルダは常にサイト出力対象外。
+Privateの初期設定はREADME.mdなどの運用Markdownとdocs等を除外する。トップのindex.mdは表示する。Publicではdocsが記事領域なので、docs全体を除外しない。ファイルに一致する規則を削除すると表示対象へ戻る。設定ファイルがなければ追加の除外なし。隠しファイル・隠しフォルダは常にサイト出力対象外。
 
 ~~~powershell
 python scripts/wiki.py site-files

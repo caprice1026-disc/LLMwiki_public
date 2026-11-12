@@ -268,7 +268,7 @@ def image_ok(path: str, data: bytes) -> bool:
             or (ext == ".webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP"))
 
 def article_path(path: str, role: str) -> bool:
-    return path.endswith(".md") and path.split("/")[0] in (PRIVATE_ROOTS if role == "private" else {"docs"})
+    return (role == "private" and path == "index.md") or (path.endswith(".md") and path.split("/")[0] in (PRIVATE_ROOTS if role == "private" else {"docs"}))
 
 def validate(files: dict[str, bytes], role: str) -> list[str]:
     errors, ids, folded, bodies, articles = [], {}, {}, {}, {}

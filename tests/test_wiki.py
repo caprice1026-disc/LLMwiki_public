@@ -22,6 +22,11 @@ def base():
     return {"wiki.json": b'{"schema_version":1,"role":"public"}', "docs/index.md": article()}
 
 class WikiValidation(unittest.TestCase):
+    def test_private_root_index_has_article_validation(self):
+        self.assertEqual(validate({"index.md": article(visibility="private", status="review")}, "private"), [])
+        self.assertTrue(validate({"index.md": b"# Missing metadata"}, "private"))
+        self.assertTrue(validate({"index.md": article()}, "public"))
+
     def test_source_registry_is_optional_and_validated_for_both_roles(self):
         for role, path in [("public", "docs/index.md"), ("private", "projects/index.md")]:
             files = {path: article()}
