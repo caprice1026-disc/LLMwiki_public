@@ -19,6 +19,41 @@ def route_for(name: str) -> str:
     return "/" + "/".join(parts)
 
 
+def sidebar_for(pages: list[dict]) -> list:
+    """One navigation entry per page, using a folder index as its group link.
+
+    Blume's automatic sidebar lists an index under its linked folder again.
+    Explicit groups avoid that duplication, and an index-only folder becomes
+    a plain page so it remains reachable without an empty disclosure group.
+    """
+    tree = {"index": None, "pages": [], "folders": {}}
+    for page in sorted(pages, key=lambda page: page["source"]):
+        parts = page["source"].removeprefix("docs/").split("/")
+        parent = tree
+        for folder in parts[:-1]:
+            parent = parent["folders"].setdefault(folder, {"index": None, "pages": [], "folders": {}})
+        if parts[-1] == "index.md":
+            parent["index"] = page
+        else:
+            parent["pages"].append(page)
+
+    def children(folder):
+        items = [page["route"] for page in folder["pages"]]
+        for name, child in sorted(folder["folders"].items()):
+            index = child["index"]
+            nested = children(child)
+            node = {"label": index["title"] if index else name}
+            if index:
+                node["root"] = index["route"]
+            if nested:
+                node["items"] = nested
+            items.append(node)
+        return items
+
+    root = tree["index"]
+    return ([root["route"]] if root else []) + children(tree)
+
+
 def prepare(root: Path, output: Path) -> dict:
     files = working_files(root)
     if json.loads(text(files["wiki.json"])) != {"schema_version": 1, "role": "public"}:
@@ -73,6 +108,9 @@ def prepare(root: Path, output: Path) -> dict:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(output / "export" / name, dest)
     manifest = {"pages": pages, "assets": sorted(assets)}
+    # Build-only configuration, outside public/. Derive it from exactly the
+    # same validated and filtered page set as HTML, search and LLM output.
+    (output / "sidebar.json").write_text(json.dumps(sidebar_for(pages), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (output / "site-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
 

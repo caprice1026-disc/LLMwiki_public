@@ -18,7 +18,7 @@ npm run preview
 
 通常のHTTP GETで、ログインやJavaScript実行を使わず取得できる。
 
-ローカル配信でもMarkdownのContent-Typeをtext/markdown、文字コードをUTF-8に設定する。
+ローカル配信でもMarkdownのContent-Typeをtext/markdown、文字コードをUTF-8に設定する。previewは生成された`_headers`の限定的な構文を読み、入口のLink、APIカタログの`application/linkset+json`とCORSも反映する。未対応の構文・ヘッダーは起動時に拒否する。Pages全体のルーティングを再現する機能ではない。
 
 | パス | 内容 |
 | --- | --- |
@@ -42,6 +42,10 @@ localhostはこのPCへ到達できるクライアント用。クラウド上の
 Publicリポジトリ全体を既存validatorで検証し、export-siteと同じ処理で.wikiignoreを適用する。privateやdraftの記事は非表示でもエラーになる。フィルター済みexportのdocsだけをBlumeの入力とし、表示記事が参照する画像だけを配信用に用意する。非表示先へのリンクはエラーにする。
 
 相対リンクを公開ルートへ変換し、ファイル名に対応するslugを固定する。先頭H1はBlumeのタイトルへ統合する。元Markdownは変更しない。新規作業ディレクトリでビルドし、HTML・検索データ・Markdown・llmsを同じ記事集合から生成する。出力検証に成功してからdistを置き換えるため、削除・非表示記事の古い出力を残さない。
+
+サイドバーも同じ表示記事集合から生成する。各フォルダーのindexを、その日本語タイトルを持つフォルダーの入口として一度だけ表示する。indexだけのフォルダーは単独ページとして残し、indexのないフォルダーでは子記事を案内する。生成設定は配信distには含めない。
+
+Blume 2.2.7の生成HTMLには、検索入力のARIA、href未設定のチャット用リンク、SVGのhidden属性に仕様違反がある。`scripts/public_html.py`で該当するBlume要素だけをビルド時に補正する。検索入力をtext型のcomboboxにし、モバイル用のsearchヒントを付ける。チャット用リンクはそのページのMarkdown URLと既存の文面から生成し、SVGの非表示はCSSで指定する。元記事・スクリプト本文・node_modulesは変更しない。verifyは補正漏れも検出する。
 
 直接のblume buildは設定で拒否し、ラッパー経由の実行を要求する。配信するのはdistだけで、.generated、node_modules、運用資料、Git履歴は配信しない。.wikiignoreは[公開承認](PUBLICATION.md)の代わりではない。Private記事の自動転送機能はない。
 
@@ -73,7 +77,44 @@ example.comを実際の本番URLに置き換える。WIKI_SITE_URLでも指定�
 
 設計上の公開先はCloudflare Pages。Publicリポジトリだけを接続し、ビルドコマンドをnpm run build、配信ディレクトリをdist、本番ブランチをmainとする。必要なNode・npm・Pythonを用意し、WIKI_SITE_URLを本番URLへ設定する。他ブランチのプレビューは無効化する。接続時には[公式ビルド設定](https://developers.cloudflare.com/pages/configuration/build-configuration/)と[ブランチ設定](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)を確認する。
 
-今回の範囲はローカル生成・配信・取得検証まで。Cloudflare接続、一般公開、資格情報の追加は未実施。
+常設のCloudflare Pages接続・資格情報の追加は未実施。2026-11-14にはQuick Tunnelを使って、生成物だけを一時的に外部配信した。これはPC上のサーバーを中継する検証であり、独立したホスティングや本番運用の実証ではない。
+
+## Quick Tunnelでの外部検証
+
+最初にTunnelを作成し、発行されたURLをbuildの`--site`へ渡す。既定のローカルURLのままでは、canonical・sitemap・LLM向け取得先に127.0.0.1が残る。通常のdistを保つ場合は、`--output .generated/tunnel-check/dist`で検証用の出力を分ける。
+
+~~~powershell
+cloudflared tunnel --url http://127.0.0.1:4322
+npm run build -- --site https://ASSIGNED.trycloudflare.com --output .generated/tunnel-check/dist
+npm run preview -- --port 4322 --output .generated/tunnel-check/dist
+~~~
+
+ASSIGNEDは実際に発行されたホスト名に置き換える。配信対象は生成distだけとし、リポジトリルートや非公開側を指定しない。検証後はTunnelとpreviewの両プロセスを終了する。
+
+### AI取得の制限（2026-11-14確認）
+
+通常のHTTPSでHTML・Markdown・llms.txt・llms-full.txt・JSONを取得できた一方、Quick Tunnelの外部robots.txtにはCloudflare管理の拒否規則が追加された。ChatGPT-User・OAI-SearchBot等への`Disallow: /`があり、ChatGPTのWeb取得ツールでは取得できなかった。ツールは詳細な失敗理由を返していないため、robotsだけが原因とは断定しない。
+
+cloudflared 2026.11.0のhelpと[同版の公式実装](https://github.com/cloudflare/cloudflared/blob/2026.11.0/cmd/cloudflared/tunnel/quick_tunnel.go)に、Quick Tunnel利用者がこの設定を解除する手段は見つからなかった。ローカルrobots.txtの`Allow: /`を変更して解消済みとは扱わない。
+
+外部LLMからの読み取りを検証する正式な公開先では、管理できるドメインのCloudflare設定で[管理robots](https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/)と[Botポリシー](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)を確認し、必要なAgent／Searchを許可する。Trainingの許可は別判断。アカウント・ドメイン・資格情報の追加はこの検証では行っていない。
+
+### 修正後の検証結果（2026-11-14）
+
+Publicの実コンテンツは入口1件のみ。入口以外は、一時リポジトリに作った日本語の合成6ページで検証した。階層記事、indexだけのフォルダー、indexのないフォルダー、正常な160×80 PNGを含む。非公開記事の転送や、実記事としてのテストデータ登録は行っていない。
+
+- 単体テスト58件成功。通常はスキップする実ビルド1件も、siteテスト7件の一部として実行して成功した。
+- 通常Publicのbuild・verify成功。削除・非表示後の再ビルド、メニュー内の各記事URLの一意性も検証した。
+- 最終6ページのHTML・Markdown・JSON・検索データ・画像・CSS/JS・内部ファイル非公開を含む外部HTTP検証87件が成功。200応答は生成物とのバイト一致を確認した。robots.txtの制限は前節の未解消事項として別扱い。
+- Chromeで階層移動、日本語アンカー、日本語検索、画像のデコード、単独入口・索引なし記事への移動を確認した。フォルダー入口のメニュー重複も解消した。
+- HTML補正後の4ページと404ページはW3C外部サービスで指摘0件。メニュー修正後のオンライン再検証はHTTP 429になったため中断し、最終6ページと404の取得済みHTML、および通常Publicの生成HTMLを、[公式Nu HTML Checker](https://github.com/validator/validator/releases/tag/latest) 26.11.9で検査した。`--Werror --skip-non-html`でエラー・警告とも0件。取得済みHTMLは外部応答とのバイト一致を確認している。
+- 検証終了後に停止スクリプトを実行し、Tunnel・Pythonサーバーの終了と専用ポートの閉鎖を確認した。一時公開URLでサイト本文は取得できなくなった。
+
+HTML検査はローカル版でも再実行できる。公式配布物のハッシュを確認し、展開した検証ツールを用いる。これは任意の追加検査で、ビルドや単体テストの必須依存にはしていない。
+
+~~~powershell
+vnu-runtime-image/bin/vnu.bat --format json --stdout --Werror --skip-non-html dist
+~~~
 
 ## 公式資料
 

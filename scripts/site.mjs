@@ -42,6 +42,9 @@ function verify(dist, manifest) {
     if ((html.match(/<h1(?:\s|>)/g) || []).length !== 1) throw new Error("expected a single page heading: " + page.source);
   }
   for (const name of manifest.assets) if (!existsSync(join(dist, name))) throw new Error("missing asset: " + name);
+  // Check the generated shell too, including 404.html. The origin only matters
+  // while filling missing links, which verification rejects without writing.
+  pythonRun(["scripts/public_html.py", "--directory", dist, "--site", "https://verify.invalid", "--check"]);
   console.log(`Verified static HTML, Markdown and LLM artifacts for ${manifest.pages.length} page(s).`);
 }
 try {
@@ -57,6 +60,7 @@ try {
     execFileSync(process.execPath, [join(root, "node_modules/blume/bin/blume.mjs"), "build"], {
       cwd: build, env: { ...env, WIKI_PREPARED: "1", WIKI_SITE_URL: site.origin }, stdio: "inherit",
     });
+    pythonRun(["scripts/public_html.py", "--directory", join(build, "dist"), "--site", site.origin]);
     verify(join(build, "dist"), manifest);
     removeOwned(output);
     mkdirSync(dirname(output), { recursive: true });

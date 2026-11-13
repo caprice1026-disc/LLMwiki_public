@@ -22,6 +22,7 @@ PUBLIC_SCAFFOLD = {
     "package.json", "package-lock.json", "blume.config.ts", "BUILD.md",
     "scripts/site.mjs", "scripts/public_site.py", "tests/test_public_site.py",
     "scripts/serve_public.py",
+    "scripts/public_html.py", "tests/test_public_html.py", "tests/test_serve_public.py",
     ".wikiignore", "scripts/wiki_visibility.py", "tests/test_visibility.py", "tests/wikiignore-cases.json",
     ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "CONTENT.md",
     "PUBLICATION.md", "VALIDATION.md", "TODO.md", "wiki.json",
