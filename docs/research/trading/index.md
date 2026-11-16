@@ -1,0 +1,23 @@
+---
+id: ea26ee1a-f0d0-4326-b9b9-2fc05bbb34ee
+title: "トレード"
+category: research
+tags: ["trading", "research", "index"]
+status: approved
+visibility: public
+created: 2026-11-12
+updated: 2026-11-13
+evidence: user-decision
+---
+
+# トレード
+
+売買戦略、検証方法、取引商品の仕組みに関する資料を、テーマごとに整理します。
+
+## テーマ
+
+- [金融・AI GitHub 10選](finance-ai-repositories-20261031/index.md) — 2026年10月31日の紹介投稿を用途別に整理し、公式READMEと検証上の注意を確認
+
+- [ボラリティ売買戦略](volatility-trading/index.md) — VIX・VIX3M・eVRPを使う戦略と、バックテストを読む際の条件
+
+[リサーチへ戻る](../index.md)
