@@ -6,7 +6,7 @@ tags: ["ai", "agent", "self-improvement", "quant", "evaluation"]
 status: approved
 visibility: public
 created: 2026-11-12
-updated: 2026-11-12
+updated: 2026-11-20
 evidence: mixed
 ---
 
@@ -26,7 +26,7 @@ AutoScientist-Quantは、因子の発見、因子集合の選別、予測モデ�
 
 ## 因子探索との組み合わせ
 
-EvoQuantLab適応（非公開の関連資料）では、探索配分を変える方式がランダム探索などへの優位性を示せませんでした。AutoScientist-Quantの予算配分や方向転換を、探索方式の比較候補にする案があります。
+[EvoQuantLab適応](../../../projects/bot-research/evoquantlab.md)では、探索配分を変える方式がランダム探索などへの優位性を示せませんでした。AutoScientist-Quantの予算配分や方向転換を、探索方式の比較候補にする案があります。
 
 その際は、既存研究にある同じ評価回数の対照と、探索後に候補を固定してテストする手順を使えます。探索制御の効果と、試行数を増やした効果を区別する比較に役立ちます。両者の接続や再実験は未実施で、日次株式とBTC/ETHの時間足では入力や評価条件も合わせ直す必要があります。
 

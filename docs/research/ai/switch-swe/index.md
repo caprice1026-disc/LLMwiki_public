@@ -78,4 +78,3 @@ RCMの検証はOpenCodeの2モデルに限る。同じ改善幅をCodexやClaude
 - [公式実装README・確認版](https://github.com/Miraclecsc/Switch-SWE/blob/1d9a9ab0b8bf5fec9b730dfc810cfdbe159233ec/README.md)
 
 [AIリサーチへ戻る](../index.md)
-

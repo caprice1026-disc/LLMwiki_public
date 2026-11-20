@@ -6,7 +6,7 @@ tags: ["generative-ai", "prompt", "image-editing", "style-transfer"]
 status: approved
 visibility: public
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-11-20
 evidence: mixed
 ---
 

@@ -1,24 +1,26 @@
 ---
-id: 0b042f7c-4a65-42d7-928a-1ad5330067b8
-title: Wiki
-category: guide
-tags: ["wiki"]
+id: 59242fe7-c128-4f54-b64d-dd094002023a
+title: "インデックス"
+category: wiki
+tags: ["wiki", "index"]
 status: approved
 visibility: public
-created: 2026-11-10
-updated: 2026-11-16
-evidence: confirmed
+created: 2026-11-12
+updated: 2026-11-20
+evidence: user-decision
 ---
 
-# Wiki
+# インデックス
 
-公開できる内容の確認を終えた記事を、ここから案内します。
+プロジェクトの記録、調べたこと、気になることをテーマごとにまとめたWikiです。
 
-## リサーチ
+## Wikiの入口
 
-調べたことや外部資料の要点を、テーマごとにまとめています。
-
-- [リサーチ一覧](research/index.md)
-- [AI](research/ai/index.md)
-- [生成AIプロンプト](research/generative-ai-prompts/index.md)
-- [トレード](research/trading/index.md)
+- [プロジェクト](projects/index.md)
+  - [bot_research](projects/bot-research/index.md) — 暗号資産・予測市場の研究結果
+  - [AI_TRPG_](projects/ai-trpg/index.md) — 記憶・根拠保持・Agent間共有の関連研究
+- [リサーチ](research/index.md)
+  - [AI](research/ai/index.md)
+  - [生成AIプロンプト](research/generative-ai-prompts/index.md)
+  - [トレード](research/trading/index.md)
+- [気になること・やりたいこと](inbox/index.md)

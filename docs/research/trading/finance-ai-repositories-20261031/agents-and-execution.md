@@ -6,7 +6,7 @@ tags: ["trading", "ai", "github"]
 status: approved
 visibility: public
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-11-20
 evidence: mixed
 ---
 
@@ -40,6 +40,6 @@ READMEの更新履歴には、未来の開示情報の混入や評価価格の�
 
 ## 既存研究と組み合わせるなら（提案）
 
-Hyperliquid AIトレーダー検証（非公開の関連資料） の固定リスク管理を比較軸にする。LLM判断部分だけでなく、未来情報を排除した入力、注文承認、部分約定、残高照合、停止条件を別々に評価する。紹介リポジトリが既存のHyperliquid構成へそのまま接続できるとは確認していない。
+[Hyperliquid AIトレーダー検証](../../../projects/bot-research/hyperliquid-ai-trader.md) の固定リスク管理を比較軸にする。LLM判断部分だけでなく、未来情報を排除した入力、注文承認、部分約定、残高照合、停止条件を別々に評価する。紹介リポジトリが既存のHyperliquid構成へそのまま接続できるとは確認していない。
 
 [一覧へ戻る](index.md)

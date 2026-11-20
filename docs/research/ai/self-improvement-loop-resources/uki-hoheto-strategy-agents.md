@@ -6,7 +6,7 @@ tags: ["ai", "agent", "self-improvement", "quant", "case-study"]
 status: approved
 visibility: public
 created: 2026-11-12
-updated: 2026-11-12
+updated: 2026-11-20
 evidence: mixed
 ---
 
@@ -31,7 +31,7 @@ Hoheto氏とUKI氏は、リーダー役のエージェントに作業を管理�
 
 多数の調査・検証をエージェントへ任せる際に、作業の完了件数と、目的に対する成果をどう測るかを考える材料になります。
 
-LLMポジション管理（非公開の関連資料）では、復旧などの機能検証が進んでも、LLMの優位性は未確定です。また、[HFT botの自己改善ワークフロー](../hft-bot-self-improvement/index.md)は監視・実験・知見共有を回す構成を扱います。これらと併読すると、自動化が動くことに加え、どの比較で研究上の改善を判定するかを点検できます。
+[LLMポジション管理](../../../projects/bot-research/llm-position-management.md)では、復旧などの機能検証が進んでも、LLMの優位性は未確定です。また、[HFT botの自己改善ワークフロー](../hft-bot-self-improvement/index.md)は監視・実験・知見共有を回す構成を扱います。これらと併読すると、自動化が動くことに加え、どの比較で研究上の改善を判定するかを点検できます。
 
 ## 出典と確認記録
 

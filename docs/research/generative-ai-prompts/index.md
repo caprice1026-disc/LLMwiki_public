@@ -6,7 +6,7 @@ tags: ["generative-ai", "prompt", "index"]
 status: approved
 visibility: public
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-11-20
 evidence: user-decision
 ---
 
@@ -24,7 +24,7 @@ evidence: user-decision
 
 この分類の下にテーマ別のフォルダを作り、各 `index.md` を入口にする。資料や検証が増えたら、そのフォルダ内で資料別・実験別の記事に分ける。単一の巨大なプロンプト集にはまとめない。
 
-bot_researchの研究案内（非公開の関連資料）の「一覧からテーマ別記事へ進む」「結果と限界・再開条件を併記する」構成を参考にしている。内容上の関連研究という意味ではない。
+[bot_researchの研究案内](../../projects/bot-research/index.md)の「一覧からテーマ別記事へ進む」「結果と限界・再開条件を併記する」構成を参考にしている。内容上の関連研究という意味ではない。
 
 各リサーチでは次を区別する。
 

@@ -6,7 +6,7 @@ tags: ["trading", "ai", "github"]
 status: approved
 visibility: public
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-11-20
 evidence: mixed
 ---
 
