@@ -1,6 +1,6 @@
 # LLMwiki_public
 
-一般公開可能な記事だけを保管するWikiソース。GitHubリポジトリ自体はPrivateを維持する。GitHub Markdownが正本。
+Wiki全記事の正本。新規記事と更新はこのリポジトリの `docs/` に集約する。一般公開可能な内容を扱い、GitHubリポジトリ自体はPrivateを維持する。
 
 Blume 2.2.7で静的Wikiを生成し、ローカルで閲覧できる。個人的な知識・会話・原設計資料・公開申請記録・非公開Git履歴は含めない。Quick Tunnelによる一時的な外部取得を検証済み。常設ホストへのデプロイは未実施で、検証範囲と制限は[ビルド手順](BUILD.md)に記録する。
 
@@ -11,6 +11,7 @@ Blume 2.2.7で静的Wikiを生成し、ローカルで閲覧できる。個人�
 - [公開承認の手順](PUBLICATION.md)
 - [検証コマンドと制限](VALIDATION.md)
 - [ビルド・ローカル閲覧・LLM向け取得](BUILD.md)
+- [MCPサーバーの起動と接続](BUILD.md#blume-mcp)
 - [記事テンプレート](templates/article.md.template)
 - [Wikiの入口](docs/index.md)
 - [次工程](TODO.md)
@@ -36,17 +37,17 @@ Publicの閲覧画面はBlumeで静的HTMLを生成し、他のLLMがJavaScript�
 
 ## プロジェクトごとの整理
 
-Privateではprojects配下、Publicではdocs/projects配下にプロジェクトのフォルダを作る。入口はindex.mdにし、記事への相対リンクをまとめる。記事が増えたらテーマごとのサブフォルダに分ける。
+`docs/projects/` にプロジェクトのフォルダを作る。入口はindex.mdにし、記事への相対リンクをまとめる。記事が増えたらテーマごとのサブフォルダに分ける。
 
 ~~~text
-projects/example/
+docs/projects/example/
   index.md              プロジェクトの入口
   overview.md           概要
   topic/
     findings.md         テーマごとの記事
 ~~~
 
-PublicではPrivateのパスの先頭にdocs/を付ける（例: projects/example/index.md → docs/projects/example/index.md）。プロジェクト名・テーマ名はフォルダ名と見出しで示す。
+プロジェクト名・テーマ名はフォルダ名と見出しで示す。
 
 1. 既存記事を検索し、追加先のプロジェクトを選ぶ。
 2. 新規記事だけUUIDを生成し、[テンプレート](templates/article.md.template)へ本文と出典を記入する。
@@ -70,4 +71,4 @@ ARTICLE_UUIDは記事のid、ARTICLE_PATHはリポジトリ内の実在ファイ
 
 ## 記事の統合（2026-11-20）
 
-ユーザーの全記事登録の指示により、PrivateとPublicの既存記事を統合した。トップを含む52記事を、Privateと同じUUID・本文・階層で保管する。プロジェクト、リサーチ、気になることの入口は[インデックス](docs/index.md)から案内する。以後もPublicの記事を追加・更新したらPrivateへ反映する。将来のPrivate記事の自動公開は行わない。
+2026-11-20にトップを含む52記事を両リポジトリに登録した。2026-12-03にさらに8記事を追加し、共通記事3件を更新した。集約時点の全60記事を[インデックス](docs/index.md)からたどれる。

@@ -5,10 +5,13 @@
   "engines": { "node": ">=22.23.4", "npm": ">=10" },
   "scripts": {
     "build": "node scripts/site.mjs build",
+    "build:mcp": "node scripts/site.mjs build --mcp",
     "preview": "node scripts/site.mjs preview",
+    "preview:mcp": "node scripts/site.mjs preview --mcp",
     "verify": "node scripts/site.mjs verify",
+    "verify:mcp": "node scripts/site.mjs verify --mcp",
     "test:site": "node scripts/site.mjs test",
     "test": "python -B -m unittest discover -s tests"
   },
-  "devDependencies": { "blume": "2.2.7" }
+  "devDependencies": { "@modelcontextprotocol/sdk": "1.32.2", "blume": "2.2.7" }
 }
