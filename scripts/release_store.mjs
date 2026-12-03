@@ -39,24 +39,38 @@ export async function publishRelease(bucket, version, bytes) {
   return releaseJson({ error: "Concurrent Wiki publication. Retry this upload." }, 503);
 }
 
-// R2's conditional GET reuses the parsed release in a warm isolate. Each
-// request checks the active object; concurrent reads can share that check.
+// Workers can reuse parsed data across requests, but each request must
+// own its R2 I/O, including the promises that wait for it.
 export function makeReleaseReader(createMcpHandler) {
   let cached;
-  let pending;
-  async function read(bucket) {
-    const result = await bucket.get(key, cached ? { onlyIf: { etagDoesNotMatch: cached.etag } } : undefined);
-    if (!result) return cached = undefined;
-    if (!result.body) return cached;
+  function hasThisOrNewer(metadata) {
+    return cached && compareRuns(cached.version, metadata) >= 0;
+  }
+  return async function activeRelease(bucket) {
+    if (!bucket) return undefined;
+    const previous = cached;
+    const result = await bucket.get(key, previous ? { onlyIf: { etagDoesNotMatch: previous.etag } } : undefined);
+    if (!result) {
+      if (cached === previous) cached = undefined;
+      return cached;
+    }
+    if (!result.body) return cached ?? previous;
+    const version = result.customMetadata;
+    if (hasThisOrNewer(version)) {
+      await result.body.cancel();
+      return cached;
+    }
     const bytes = new Uint8Array(await result.arrayBuffer());
+    // Another request may have finished loading this or a later publication
+    // while this request was reading the body.
+    if (hasThisOrNewer(version)) return cached;
     const end = bytes.indexOf(10);
     if (end === -1) throw new Error("Invalid stored Wiki release");
     const { mcpData, assets } = decodeRelease(bytes.subarray(end + 1));
-    return cached = { etag: result.etag, sha: result.customMetadata.sha, assets, invoke: createMcpHandler(mcpData) };
-  }
-  return function activeRelease(bucket) {
-    if (!bucket) return undefined;
-    if (!pending) pending = read(bucket).finally(() => { pending = undefined; });
-    return pending;
+    return cached = {
+      etag: result.etag, sha: version.sha, version, assets,
+      // Blume's search handler holds its own lazy index promise.
+      invoke: request => createMcpHandler(mcpData)(request),
+    };
   };
 }

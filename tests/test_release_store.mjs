@@ -31,7 +31,8 @@ class Bucket {
     const row = this.objects.get(key);
     if (!row) return null;
     if (options?.onlyIf.etagDoesNotMatch === row.metadata.etag) return row.metadata;
-    return { ...row.metadata, body: true, arrayBuffer: () => row.bytes.slice().buffer };
+    const response = new Response(row.bytes);
+    return { ...row.metadata, body: response.body, arrayBuffer: () => response.arrayBuffer() };
   }
 }
 
@@ -53,6 +54,72 @@ test("an unpublished bucket or missing binding returns no dynamic release", asyn
   const read = makeReleaseReader(pageReader);
   assert.equal(await read(undefined), undefined);
   assert.equal(await read(new Bucket()), undefined);
+});
+
+test("an ended request cannot strand other requests on its R2 or MCP promises", async () => {
+  const bucket = new Bucket();
+  const read = makeReleaseReader(() => {
+    let calls = 0;
+    return () => ++calls;
+  });
+  await publishRelease(bucket, version(1), pack("live"));
+  const ended = Promise.withResolvers();
+  const get = bucket.get.bind(bucket);
+  let reads = 0;
+  bucket.get = (...args) => ++reads === 1 ? ended.promise : get(...args);
+  const abandoned = read(bucket);
+  const live = read(bucket);
+  ended.reject(new Error("Request ended"));
+  const [first, second] = await Promise.allSettled([abandoned, live]);
+  assert.equal(first.status, "rejected");
+  assert.equal(second.status, "fulfilled");
+  assert.equal(second.value.sha, version(1).sha);
+  assert.equal(second.value.invoke(), 1);
+  assert.equal(second.value.invoke(), 1);
+});
+
+test("a delayed R2 read cannot replace a newer cached publication", async t => {
+  for (const stage of ["missing object", "unchanged ETag", "object headers", "body read"]) {
+    await t.test(stage, async () => {
+      const bucket = new Bucket();
+      const read = makeReleaseReader(pageReader);
+      if (stage !== "missing object") await publishRelease(bucket, version(1), pack("old"));
+      if (stage === "unchanged ETag") await read(bucket);
+      const get = bucket.get.bind(bucket);
+      const started = Promise.withResolvers();
+      const resume = Promise.withResolvers();
+      const pause = () => {
+        started.resolve();
+        return resume.promise;
+      };
+      let reads = 0;
+      bucket.get = async (...args) => {
+        const isSlow = ++reads === 1;
+        const result = await get(...args);
+        if (isSlow) {
+          if (stage === "body read") {
+            const buffer = result.arrayBuffer;
+            result.arrayBuffer = async () => { await pause(); return buffer(); };
+          } else {
+            await pause();
+          }
+        }
+        return result;
+      };
+      const slow = read(bucket);
+      await started.promise;
+      await publishRelease(bucket, version(2), pack("new"));
+      const fast = read(bucket);
+      try {
+        assert.equal(reads, 2);
+        assert.equal((await fast).sha, version(2).sha);
+      } finally {
+        resume.resolve();
+      }
+      assert.equal(await slow, await fast);
+      assert.equal(await read(bucket), await fast);
+    });
+  }
 });
 
 test("successive pushes with byte-identical builds have distinct ETags; retries never replace a successful attempt", async () => {

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { decodeRelease } from "./release_pack.mjs";
 
 const endpoint = "https://llmwiki-public-blume.workspace-705220.chatgpt.site/api/wiki-release";
 const env = process.env;
@@ -51,14 +52,23 @@ async function publish() {
   if (sha !== env.GITHUB_SHA || runId !== env.GITHUB_RUN_ID || runAttempt !== env.GITHUB_RUN_ATTEMPT) {
     throw new Error("The live Wiki does not report this workflow run and commit");
   }
-  for (const path of ["/", "/index.md", "/llms.txt"]) {
-    const page = await request(new URL(path, endpoint), { cache: "no-store" }, "Checking " + path);
-    await page.body?.cancel();
+  const { mcpData } = decodeRelease(body);
+  const paths = ["/index.md", "/llms.txt", ...mcpData.routes.map(page => page.route)];
+  async function checkPage(path) {
+    const url = new URL(path, endpoint);
+    if (url.origin !== new URL(endpoint).origin) throw new Error("Unexpected Wiki route: " + path);
+    const page = await request(url, { cache: "no-store" }, "Checking " + path);
+    await page.arrayBuffer();
     if (page.headers.get("X-Wiki-Revision") !== sha) {
       throw new Error(path + " does not report the published commit");
     }
   }
-  console.log(`Verified Wiki release ${sha} (run ${runId}, attempt ${runAttempt}).`);
+  // Browsers fetch linked pages and assets concurrently. Exercise overlapping
+  // requests here as well so request-scoped Worker failures surface in CI.
+  for (let start = 0; start < paths.length; start += 4) {
+    await Promise.all(paths.slice(start, start + 4).map(checkPage));
+  }
+  console.log(`Verified ${mcpData.routes.length} Wiki pages at ${sha} (run ${runId}, attempt ${runAttempt}).`);
 }
 
 publish().catch(error => {
