@@ -6,7 +6,7 @@ tags: ["trading", "research", "index"]
 status: approved
 visibility: public
 created: 2026-11-12
-updated: 2026-11-20
+updated: 2026-12-03
 evidence: user-decision
 ---
 
@@ -15,6 +15,10 @@ evidence: user-decision
 売買戦略、検証方法、取引商品の仕組みに関する資料を、テーマごとに整理します。
 
 ## テーマ
+
+- [Awesome Systematic Trading](awesome-systematic-trading/index.md) — 資産別の戦略論文やPythonバックテストツールを探すための資料集
+
+- [AI暗号資産トレーダー週報2026-11-20の一次確認](ai-crypto-trader-20261120/index.md) — AllocFlow・文献監査・Vibe-Tradingを比較し、Hyperliquid向けの未実施実験案を整理
 
 - [金融・AI GitHub 10選](finance-ai-repositories-20261031/index.md) — 2026年10月31日の紹介投稿を用途別に整理し、公式READMEと検証上の注意を確認
 

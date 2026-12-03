@@ -6,7 +6,7 @@ tags: ["coding-agent", "context-management", "memory", "benchmark"]
 status: approved
 visibility: public
 created: 2026-11-20
-updated: 2026-11-20
+updated: 2026-11-21
 evidence: mixed
 ---
 
@@ -30,12 +30,12 @@ evidence: mixed
 
 RCMは、関係する会話履歴の選別に、目標・制約・進捗・未完了事項などのタスク別記憶を組み合わせる。OpenCodeでの切替時解決率は次の通り。
 
-| モデル | 標準 | 履歴選別のみ | RCM |
+| モデル | 標準 | Router | RCM |
 | --- | ---: | ---: | ---: |
 | DeepSeek-V4.1-Flash | 31.5% | 42.5% | 47.0% |
 | GLM-5.3 | 43.0% | 46.5% | 48.5% |
 
-標準との差は15.5ポイントと5.5ポイント。記憶を足す効果と、履歴を選ぶ効果を分けて比較している。[本文5節・表3](https://arxiv.org/html/2611.02017v1#S5)
+標準との差は15.5ポイントと5.5ポイント。RouterとRCMの差は、共通の履歴選別・圧縮時の保持指示にタスク状態の記憶を加える比較である。2026-11-21の再確認により、旧表の「履歴選別のみ」という表記をRouterへ修正した。[本文5節・表3・付録F.3](https://arxiv.org/html/2611.02017v1#S5)
 
 ### 解釈上の限界
 
@@ -45,7 +45,7 @@ RCMの検証はOpenCodeの2モデルに限る。同じ改善幅をCodexやClaude
 
 [公式リポジトリ](https://github.com/Miraclecsc/Switch-SWE)には、near/far各100件の切替セッション、Harbor用の設定、OpenCode用コンテキスト管理プラグインがある。READMEはPython 3.12以上とDockerを前提とする。継続会話には `--resume-trajectory` を用い、別の検証環境で最終パッチを採点する。
 
-確認した版は [1d9a9ab0b8bf5fec9b730dfc810cfdbe159233ec](https://github.com/Miraclecsc/Switch-SWE/tree/1d9a9ab0b8bf5fec9b730dfc810cfdbe159233ec)。論文本文の「公開予定」という記述と、現在の公開リポジトリの状態は区別する。今回はコードを導入・実行していない。API費用、ローカル環境での動作、論文数値の再現性は未検証。
+確認した版は [1d9a9ab0b8bf5fec9b730dfc810cfdbe159233ec](https://github.com/Miraclecsc/Switch-SWE/tree/1d9a9ab0b8bf5fec9b730dfc810cfdbe159233ec)。2026-11-21の再確認では、同じ論文v1にAbstractの公開済み表記とReproducibility statementの公開予定表記が併存していた。単純な公開前後の時点差とは断定せず、公式リポジトリで公開物を確認できた事実と分けて読む。コードは導入・実行していない。API費用、ローカル環境での動作、論文数値の再現性は未検証。
 
 ## 実務への示唆と比較実験案
 
@@ -69,9 +69,16 @@ RCMの検証はOpenCodeの2モデルに限る。同じ改善幅をCodexやClaude
 
 別会話への分離や複数エージェントへの分担も比較候補になるが、本論文の結果だけで優劣は決まらない。引継ぎで欠ける情報や、変更統合の手間も評価する必要がある。
 
+## 追加調査
+
+- [タスク再開と引き継ぎの関連研究比較](related-research.md) — HSC-Bench、WikiTrace、MIRIX-2.0、WorkflowArenaとの違い、Codexで実証された範囲と適用仮説
+- [Codexの再開補足を同一予算で比べる評価案](codex-evaluation.md) — 補足の有無、生成・取得費用、悪化例を含めた小規模比較
+
+2026-11-21の追加調査と相互リンクはPrivate専用。このページのPrivate版もprivate/reviewとし、既存Public版は変更していない。
+
 ## 出典
 
-確認日はいずれも2026年11月20日。
+初回確認日は2026年11月20日。2026年11月21日にv1本文と同じ固定版READMEを再確認し、上記の比較条件と公開表記を補足した。
 
 - [原論文・書誌情報](https://arxiv.org/abs/2611.02017v1)
 - [原論文全文v1](https://arxiv.org/html/2611.02017v1)

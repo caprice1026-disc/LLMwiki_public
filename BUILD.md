@@ -14,6 +14,23 @@ npm run preview
 
 閲覧先は http://127.0.0.1:4321/ 。distだけを配信し、127.0.0.1にバインドする。終了はCtrl+C。記事変更後はbuildとブラウザ再読み込みを行う。Pythonの実行ファイルはWIKI_PYTHONで変更できる。
 
+## Blume MCP
+
+MCP対応版は同じ記事を検証し、Blume 2.2.7のNodeアダプターでサイトと読み取り専用のMCPサーバーを一緒に生成する。リポジトリのルートで次を実行する。
+
+~~~powershell
+npm run build:mcp
+npm run preview:mcp
+~~~
+
+同じPCのMCPクライアントには、接続方式に `Streamable HTTP`、URLに `http://127.0.0.1:4322/mcp` を指定する。ブラウザーで `http://127.0.0.1:4322/` を開き、記事の「Connect to MCP」から使っているクライアントの登録方法を選ぶこともできる。接続情報は `/.well-known/mcp.json` と `/.well-known/mcp/server-card.json` で取得できる。
+
+記事は `search_docs` で検索し、検索結果の `route` を `get_page` に渡して本文を読む。`list_pages` は記事一覧、`get_navigation` は目次を返す。各記事をMarkdownのMCPリソースとして取得することもできる。[Blume公式のMCP仕様](https://useblume.dev/docs/discoverability/mcp)
+
+サーバーを起動したまま別のターミナルで `npm run verify:mcp` を実行すると、ツール一覧と収録記事を照合し、各記事の本文がビルド済みMarkdownと一致するか確認する。記事を更新したらサーバーをCtrl+Cで止め、ビルドして起動し直す。
+
+MCP対応版の出力先は `.generated/mcp/`。静的ホストに配信する `dist/` は従来の `npm run build` で生成する。ポートを変更する場合はビルド・起動・検証の各コマンドに同じ `-- --port 4323` などを渡す。
+
 ## LLM向けの取得先
 
 通常のHTTP GETで、ログインやJavaScript実行を使わず取得できる。
