@@ -63,7 +63,13 @@ OAuth 対応のクライアントで **Streamable HTTP** を選び、サーバ�
 
 ## Sites での配信
 
-Sites 用のビルドには本番の URL を使う。記事への絶対リンク、MCP のリソース URI、検索結果が同じサイトを指す。リポジトリのルートで次を実行する。
+`main` に push すると [Publish Wiki](https://github.com/caprice1026-disc/LLMwiki_public/actions/workflows/publish-wiki.yml) がそのコミットをチェックアウトし、記事の UUID、公開状態、リンクを検証する。Blume は `.wikiignore` を適用した記事から HTML・Markdown・目次・検索索引・MCP データを再生成する。削除した記事も次の版の目次や検索結果から消える。
+
+ビルドが成功すると、公開ジョブが GitHub OIDC で Sites の Worker に認証し、検証済みの配信ファイル一式を R2 で切り替える。Web と MCP は同じ版を読む。ビルドやアップロードが失敗した場合は直前の版を配信する。公開先の [配信状態](https://llmwiki-public-blume.workspace-705220.chatgpt.site/api/wiki-release) の `sha` と Actions のコミットが一致すれば反映完了。失敗時は Actions のログを確認し、対象が現在の `main` であれば失敗ジョブを再実行できる。古いコミットの再実行で公開中の記事が巻き戻ることはない。
+
+記事の更新にはローカルのサーバーや定期タスクは不要。配信パックは全体で24 MiB、うち MCP データは6 MiB、ファイル一覧は1 MiBまで。形式・容量を変える場合や Worker の処理・ストレージ設定を変更する場合は、Sites 自体も次の手順で再デプロイする。
+
+Sites 用のビルドには本番の URL を使う。リポジトリのルートで実行する。
 
 ~~~powershell
 npm run build:sites

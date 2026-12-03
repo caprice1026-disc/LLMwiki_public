@@ -34,7 +34,7 @@ python -m unittest discover -s tests -v
 
 Publicの閲覧画面はBlumeで静的HTMLを生成し、他のLLMがJavaScript実行やログインなしで読める構成にする。公式Blumeは静的HTML・検索索引・Markdown・llms.txt / llms-full.txtの生成に対応する（[公式README](https://github.com/haydenbleasel/blume)、2026-11-12確認）。承認済み記事を.wikiignoreで絞ったexport-siteの出力だけをビルド入力にする。
 
-検証とexport-siteを経由するbuildコマンドでBlumeを実行する。HTML、検索データ、Markdown、llms.txt、llms-full.txt、JSON APIを同じ表示記事から生成する。ActionsやCloudflareの接続は別工程。[実行手順](BUILD.md)を参照。
+`main` に push すると、GitHub Actions が記事を検証して Blume を再ビルドし、公開中の Web・検索・MCP を同じ版に更新する。公開されたコミットは[配信状態](https://llmwiki-public-blume.workspace-705220.chatgpt.site/api/wiki-release)の `sha` で確認できる。[ビルドと再実行の手順](BUILD.md#sites-での配信)
 
 ## プロジェクトごとの整理
 

@@ -23,12 +23,13 @@ if (!servers.some(server => server.transport === "streamable-http" && new URL(se
   throw new Error("Expected a verified Blume build with the /mcp endpoint");
 }
 const chunks = join(input, "server/chunks");
-const pages = (await readdir(chunks)).filter(name => /^mcp_[\w-]+\.mjs$/.test(name));
-if (pages.length !== 1) throw new Error("Expected exactly one Blume MCP route module");
+const snapshots = (await readdir(chunks)).filter(name => /^_blume_mcp-data_[\w-]+\.mjs$/.test(name));
+if (snapshots.length !== 1) throw new Error("Expected exactly one Blume MCP data module");
 const wrangler = {
   name: "llmwiki-public-blume",
   main: "index.js",
   compatibility_date: "2026-05-15",
+  r2_buckets: [{ binding: "BUCKET", bucket_name: "site-creator-r2" }],
   assets: { directory: "../client", binding: "ASSETS", html_handling: "none", run_worker_first: true },
 };
 
@@ -59,7 +60,7 @@ try {
     plugins: [{
       name: "blume-sites",
       resolveId(name) {
-        if (name === "virtual:blume-mcp-page") return join(chunks, pages[0]);
+        if (name === "virtual:blume-mcp-data") return join(chunks, snapshots[0]);
         if (name === "virtual:blume-server-info") return "\0" + name;
       },
       load(name) {

@@ -1,10 +1,15 @@
-import { readCappedText } from "blume/core/request-body.ts";
-import { page } from "virtual:blume-mcp-page";
+import { readCappedBody, readCappedText } from "blume/core/request-body.ts";
+import { createMcpFetchHandler } from "blume/ai/mcp/server.ts";
+import { t as initialMcpData } from "virtual:blume-mcp-data";
 import { serverInfo } from "virtual:blume-server-info";
+import { makeReleaseReader, publishRelease, releaseJson, releaseStatus } from "./release_store.mjs";
+import { decodeRelease, MAX_RELEASE_BYTES } from "./release_pack.mjs";
+import { verifyReleaseToken } from "./release_auth.mjs";
 
 const modern = "2026-07-28";
 const legacy = "2025-11-25";
-const invokeBlume = page().ALL;
+const initialHandler = createMcpFetchHandler(initialMcpData);
+const activeRelease = makeReleaseReader(createMcpFetchHandler);
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -15,9 +20,9 @@ function rpcError(status, id, code, message, data) {
   return Response.json({ jsonrpc: "2.0", id, error: { code, message, data } }, { status, headers: cors });
 }
 
-async function mcp(request) {
+async function mcp(request, invokeBlume) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-  if (request.method !== "POST") return invokeBlume({ request });
+  if (request.method !== "POST") return invokeBlume(request);
   const body = await readCappedText(request, 65_536);
   if (body === undefined) return rpcError(413, null, -32600, "MCP request exceeds 64 KiB");
   let message;
@@ -50,11 +55,32 @@ async function mcp(request) {
   if (modernRequest || !headers.get("Accept")?.includes("text/event-stream")) {
     headers.set("Accept", "application/json, text/event-stream");
   }
-  const response = await invokeBlume({ request: new Request(request.url, { method: "POST", headers, body }) });
+  const response = await invokeBlume(new Request(request.url, { method: "POST", headers, body }));
   if (!modernRequest || !response.headers.get("Content-Type")?.includes("application/json")) return response;
   const reply = await response.json();
   if (reply.result) reply.result.resultType = "complete";
   return Response.json(reply, { status: response.status, headers: cors });
+}
+
+async function releaseEndpoint(request, bucket) {
+  if (!bucket) return releaseJson({ error: "Wiki storage is unavailable." }, 503);
+  if (request.method === "GET") return releaseJson(await releaseStatus(bucket));
+  if (request.method !== "PUT") return new Response(null, { status: 405, headers: { Allow: "GET, PUT" } });
+  let version;
+  try {
+    version = await verifyReleaseToken(request);
+  } catch {
+    return releaseJson({ error: "A valid publishing workflow identity is required." }, 403);
+  }
+  const bytes = await readCappedBody(request, MAX_RELEASE_BYTES);
+  if (!bytes) return releaseJson({ error: "Wiki release is too large." }, 413);
+  try {
+    const { mcpData } = decodeRelease(bytes);
+    if (mcpData.site !== new URL(request.url).origin) throw new Error("Origin differs");
+  } catch {
+    return releaseJson({ error: "Invalid Wiki release for this Site." }, 400);
+  }
+  return publishRelease(bucket, version, bytes);
 }
 
 async function asset(request, assets) {
@@ -80,8 +106,17 @@ async function asset(request, assets) {
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    return path === "/mcp" || path === "/mcp/" ? mcp(request) : asset(request, env.ASSETS);
+    if (path === "/api/wiki-release") return releaseEndpoint(request, env.BUCKET);
+    const release = await activeRelease(env.BUCKET);
+    const response = path === "/mcp" || path === "/mcp/"
+      ? await mcp(request, release?.invoke ?? initialHandler)
+      : await asset(request, release?.assets ?? env.ASSETS);
+    if (!release) return response;
+    const headers = new Headers(response.headers);
+    headers.set("X-Wiki-Revision", release.sha);
+    headers.set("Cache-Control", "no-cache");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 };

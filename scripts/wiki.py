@@ -21,6 +21,9 @@ PRIVATE_ASSET_EXTS = IMAGE_EXTS | {".pdf", ".txt"}
 PUBLIC_SCAFFOLD = {
     "package.json", "package-lock.json", "blume.config.ts", "BUILD.md",
     ".openai/hosting.json", "scripts/sites_worker.mjs", "scripts/build_sites_worker.mjs", "scripts/verify_sites.mjs",
+    ".github/workflows/publish-wiki.yml", "scripts/upload_release.mjs", "scripts/build_release.mjs",
+    "scripts/release_store.mjs", "scripts/release_auth.mjs", "scripts/release_pack.mjs",
+    "tests/test_release_auth.mjs", "tests/test_release_pack.mjs", "tests/test_release_store.mjs",
     "scripts/site.mjs", "scripts/public_site.py", "tests/test_public_site.py",
     "scripts/serve_public.py",
     "scripts/public_html.py", "tests/test_public_html.py", "tests/test_serve_public.py",

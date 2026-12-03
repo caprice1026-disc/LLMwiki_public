@@ -1,0 +1,71 @@
+name: Publish Wiki
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.archive.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Validate and build the public Wiki
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+          WIKI_PYTHON: python3
+          WIKI_SITE_URL: https://llmwiki-public-blume.workspace-705220.chatgpt.site
+        run: |
+          python3 -X utf8 -B scripts/wiki.py check
+          node --test tests/test_release_*.mjs
+          npm run build:mcp -- --output .generated/sites-origin-build
+          node scripts/build_release.mjs --input .generated/sites-origin-build --output .generated/wiki-release.bin
+          cp .generated/wiki-release.bin "$RUNNER_TEMP/wiki-release.bin"
+      - name: Save release for the publish job
+        id: archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wiki-release-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wiki-release.bin
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: publish-public-wiki-main
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/wiki-release
+      - name: Publish with GitHub OIDC and verify the live revision
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/upload_release.mjs "$RUNNER_TEMP/wiki-release/wiki-release.bin"
