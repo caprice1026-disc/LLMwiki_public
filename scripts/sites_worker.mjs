@@ -1,6 +1,5 @@
 import { readCappedBody, readCappedText } from "blume/core/request-body.ts";
 import { createMcpFetchHandler } from "blume/ai/mcp/server.ts";
-import { t as initialMcpData } from "virtual:blume-mcp-data";
 import { serverInfo } from "virtual:blume-server-info";
 import { makeReleaseReader, publishRelease, releaseJson, releaseStatus } from "./release_store.mjs";
 import { decodeRelease, MAX_RELEASE_BYTES } from "./release_pack.mjs";
@@ -8,7 +7,6 @@ import { verifyReleaseToken } from "./release_auth.mjs";
 
 const modern = "2026-07-28";
 const legacy = "2025-11-25";
-const initialHandler = createMcpFetchHandler(initialMcpData);
 const activeRelease = makeReleaseReader(createMcpFetchHandler);
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -110,10 +108,10 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/api/wiki-release") return releaseEndpoint(request, env.BUCKET);
     const release = await activeRelease(env.BUCKET);
+    if (!release) return releaseJson({ error: "The Wiki is waiting for its first publication." }, 503);
     const response = path === "/mcp" || path === "/mcp/"
-      ? await mcp(request, release?.invoke ?? initialHandler)
-      : await asset(request, release?.assets ?? env.ASSETS);
-    if (!release) return response;
+      ? await mcp(request, release.invoke)
+      : await asset(request, release.assets);
     const headers = new Headers(response.headers);
     headers.set("X-Wiki-Revision", release.sha);
     headers.set("Cache-Control", "no-cache");

@@ -22,15 +22,11 @@ const { servers } = JSON.parse(await readFile(join(client, ".well-known/mcp.json
 if (!servers.some(server => server.transport === "streamable-http" && new URL(server.url).pathname === "/mcp")) {
   throw new Error("Expected a verified Blume build with the /mcp endpoint");
 }
-const chunks = join(input, "server/chunks");
-const snapshots = (await readdir(chunks)).filter(name => /^_blume_mcp-data_[\w-]+\.mjs$/.test(name));
-if (snapshots.length !== 1) throw new Error("Expected exactly one Blume MCP data module");
 const wrangler = {
   name: "llmwiki-public-blume",
   main: "index.js",
   compatibility_date: "2026-05-15",
   r2_buckets: [{ binding: "BUCKET", bucket_name: "site-creator-r2" }],
-  assets: { directory: "../client", binding: "ASSETS", html_handling: "none", run_worker_first: true },
 };
 
 // Allow rebuilding only this builder's server/client pair. The Sites workflow
@@ -43,7 +39,8 @@ const previous = entries.includes("server") || entries.includes("client");
 if (previous) {
   const config = JSON.parse(await readFile(join(output, "server/wrangler.json"), "utf8"));
   if (config.name !== wrangler.name || config.main !== wrangler.main ||
-      (await lstat(join(output, "server"))).isSymbolicLink() || (await lstat(join(output, "client"))).isSymbolicLink()) {
+      (await lstat(join(output, "server"))).isSymbolicLink() ||
+      (entries.includes("client") && (await lstat(join(output, "client"))).isSymbolicLink())) {
     throw new Error("Existing Site output belongs to a different build");
   }
 }
@@ -60,7 +57,6 @@ try {
     plugins: [{
       name: "blume-sites",
       resolveId(name) {
-        if (name === "virtual:blume-mcp-data") return join(chunks, snapshots[0]);
         if (name === "virtual:blume-server-info") return "\0" + name;
       },
       load(name) {
@@ -77,13 +73,8 @@ try {
     await bundle.close();
   }
   await writeFile(join(server, "wrangler.json"), JSON.stringify(wrangler, null, 2) + "\n");
-  // The server bundle contains private runtime metadata. Only the validated
-  // client output is copied into the ASSETS binding.
-  await cp(client, join(next, "client"), { recursive: true, filter: async path => {
-    const stat = await lstat(path);
-    if (!stat.isFile() && !stat.isDirectory()) throw new Error("Unexpected entry in Blume client output: " + path);
-    return true;
-  } });
+  // Sites serves matching dist/client files before invoking a Worker. All
+  // public assets must come from the same R2 object as the MCP tools.
   if (entries.includes(".openai")) {
     await cp(join(output, ".openai"), join(next, ".openai"), { recursive: true });
   }
@@ -97,7 +88,7 @@ try {
     throw error;
   }
   restorePending = false;
-  console.log("Built Blume Worker and public assets in", output);
+  console.log("Built the R2-backed Blume Worker in", output);
 } finally {
   if (restorePending) console.error("Previous output retained for recovery at", backup);
   else await rm(staging, { recursive: true, force: true });

@@ -51,9 +51,12 @@ async function publish() {
   if (sha !== env.GITHUB_SHA || runId !== env.GITHUB_RUN_ID || runAttempt !== env.GITHUB_RUN_ATTEMPT) {
     throw new Error("The live Wiki does not report this workflow run and commit");
   }
-  const page = await request(new URL("/llms.txt", endpoint), { cache: "no-store" }, "Checking the public article list");
-  if (page.headers.get("X-Wiki-Revision") !== sha) {
-    throw new Error("The public article list does not report the published commit");
+  for (const path of ["/", "/index.md", "/llms.txt"]) {
+    const page = await request(new URL(path, endpoint), { cache: "no-store" }, "Checking " + path);
+    await page.body?.cancel();
+    if (page.headers.get("X-Wiki-Revision") !== sha) {
+      throw new Error(path + " does not report the published commit");
+    }
   }
   console.log(`Verified Wiki release ${sha} (run ${runId}, attempt ${runAttempt}).`);
 }

@@ -75,7 +75,7 @@ Sites 用のビルドには本番の URL を使う。リポジトリのルート
 npm run build:sites
 ~~~
 
-`.generated/sites-origin-build` に Blume の生成物、`.generated/sites-dist` に Sites 用の Worker と配信ファイルができる。Sites のソースにはこのリポジトリの対象コミットを使い、後者を Sites 作業用チェックアウトの `dist/` に置いてパッケージ化する。公開先は `.openai/hosting.json` のプロジェクトで管理する。
+`.generated/sites-origin-build` に Blume の生成物、`.generated/sites-dist` に Sites 用の Worker ができる。Sites のソースにはこのリポジトリの対象コミットを使い、後者を Sites 作業用チェックアウトの `dist/` に置いてパッケージ化する。公開先は `.openai/hosting.json` のプロジェクトで管理する。Web の記事・画像・目次も MCP と同じ R2 から配信するため、Sites のデプロイには `dist/client` を含めない。空の R2 に初めてデプロイした場合は、`main` で Publish Wiki を実行すると配信が始まる。
 
 配信後は次のコマンドで、一般の閲覧者と同じ条件で記事を読めるか確認する。
 
