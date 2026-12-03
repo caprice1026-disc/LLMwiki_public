@@ -31,6 +31,25 @@ npm run preview:mcp
 
 MCP対応版の出力先は `.generated/mcp/`。静的ホストに配信する `dist/` は従来の `npm run build` で生成する。ポートを変更する場合はビルド・起動・検証の各コマンドに同じ `-- --port 4323` などを渡す。
 
+## Sites での配信
+
+Sites 用のビルドには本番の URL を使う。記事への絶対リンク、MCP のリソース URI、検索結果が同じサイトを指す。リポジトリのルートで次を実行する。
+
+~~~powershell
+npm run build:sites
+~~~
+
+`.generated/sites-origin-build` に Blume の生成物、`.generated/sites-dist` に Sites 用の Worker と配信ファイルができる。Sites のソースにはこのリポジトリの対象コミットを使い、後者を Sites 作業用チェックアウトの `dist/` に置いてパッケージ化する。公開先は `.openai/hosting.json` のプロジェクトで管理する。
+
+配信後は、認証情報を使わずに Web と MCP の両方から読み取れるかを確認できる。
+
+~~~powershell
+$wikiBuild = (Resolve-Path .generated/sites-origin-build).Path
+node scripts/verify_sites.mjs --site https://llmwiki-public-blume.workspace-705220.chatgpt.site --input $wikiBuild
+~~~
+
+Web の検証はトップページ、`/llms.txt`、個別記事の Markdown を取得する。MCP の検証は検索、記事一覧、目次を取得し、各記事の本文をローカルの生成物と照合する。
+
 ## LLM向けの取得先
 
 通常のHTTP GETで、ログインやJavaScript実行を使わず取得できる。

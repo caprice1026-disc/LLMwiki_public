@@ -2,7 +2,7 @@
 
 Wiki全記事の正本。新規記事と更新はこのリポジトリの `docs/` に集約する。一般公開可能な内容を扱い、GitHubリポジトリ自体はPrivateを維持する。
 
-Blume 2.2.7で静的Wikiを生成し、ローカルで閲覧できる。個人的な知識・会話・原設計資料・公開申請記録・非公開Git履歴は含めない。Quick Tunnelによる一時的な外部取得を検証済み。常設ホストへのデプロイは未実施で、検証範囲と制限は[ビルド手順](BUILD.md)に記録する。
+Blume 2.2.7で生成するWikiの公開先は [LLM Wiki](https://llmwiki-public-blume.workspace-705220.chatgpt.site/)。LLM向けに [Markdownの目次](https://llmwiki-public-blume.workspace-705220.chatgpt.site/llms.txt) とMCPの検索・本文取得ツールを用意している。[Sites 配信と検証の手順](BUILD.md#sites-での配信)
 
 ## 使い始める
 

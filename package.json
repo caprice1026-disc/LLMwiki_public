@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node scripts/site.mjs build",
     "build:mcp": "node scripts/site.mjs build --mcp",
+    "build:sites": "node scripts/site.mjs build --mcp --site https://llmwiki-public-blume.workspace-705220.chatgpt.site --output .generated/sites-origin-build && node scripts/build_sites_worker.mjs --input .generated/sites-origin-build --output .generated/sites-dist",
     "preview": "node scripts/site.mjs preview",
     "preview:mcp": "node scripts/site.mjs preview --mcp",
     "verify": "node scripts/site.mjs verify",
@@ -13,5 +14,9 @@
     "test:site": "node scripts/site.mjs test",
     "test": "python -B -m unittest discover -s tests"
   },
-  "devDependencies": { "@modelcontextprotocol/sdk": "1.32.2", "blume": "2.2.7" }
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "blume": "2.2.7",
+    "rolldown": "1.2.19"
+  }
 }

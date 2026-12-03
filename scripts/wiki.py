@@ -20,6 +20,7 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 PRIVATE_ASSET_EXTS = IMAGE_EXTS | {".pdf", ".txt"}
 PUBLIC_SCAFFOLD = {
     "package.json", "package-lock.json", "blume.config.ts", "BUILD.md",
+    ".openai/hosting.json", "scripts/sites_worker.mjs", "scripts/build_sites_worker.mjs", "scripts/verify_sites.mjs",
     "scripts/site.mjs", "scripts/public_site.py", "tests/test_public_site.py",
     "scripts/serve_public.py",
     "scripts/public_html.py", "tests/test_public_html.py", "tests/test_serve_public.py",
