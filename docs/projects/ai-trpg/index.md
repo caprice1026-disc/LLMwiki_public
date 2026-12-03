@@ -6,7 +6,7 @@ tags: ["ai-trpg", "agents", "memory", "index"]
 status: approved
 visibility: public
 created: 2026-11-13
-updated: 2026-11-20
+updated: 2026-12-03
 evidence: mixed
 ---
 
@@ -18,7 +18,7 @@ AIによるTRPGの進行、記憶、判断の整合性を調べるプロジェ�
 
 | テーマ | 内容 |
 | --- | --- |
-| [関連研究](related-research/index.md) | 記憶の更新範囲、根拠の保持・追加取得、Agent間の情報共有を扱う6論文と評価案 |
+| [関連研究](related-research/index.md) | 記憶の更新・検索、Agent間の情報共有、語りと確定Eventの照合を扱う9論文と評価案 |
 
 最初の評価候補として、[記憶に必要な根拠が残ったかを測る評価](related-research/evidence-retention-evaluation.md)を整理しました。続く提案では、[要約から原記録へ戻る評価](related-research/evidence-retrieval-evaluation.md)を追加しています。ユーザーの約20局面の比較案を、それぞれ異なる問いに対応する検証計画として具体化しました。実装・実モデル実験・ゲームの試遊は今回の調査では行っていません。
 
