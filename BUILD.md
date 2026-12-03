@@ -31,6 +31,36 @@ npm run preview:mcp
 
 MCP対応版の出力先は `.generated/mcp/`。静的ホストに配信する `dist/` は従来の `npm run build` で生成する。ポートを変更する場合はビルド・起動・検証の各コマンドに同じ `-- --port 4323` などを渡す。
 
+## 公開版のOAuth認証
+
+公開版の MCP は Sites 上で動く。ローカル版を停止した状態で利用できる。
+
+### ChatGPT・Codex から接続する
+
+1. この Wiki を Sites に公開したアカウントで ChatGPT または Codex を開く。
+2. プラグイン一覧の **Personal → Created by you → LLM Wiki** を開く。`Install` が表示されたらインストールし、`Connect` が表示されたら選択する。認証画面が開いたら、利用するアカウントと要求された権限を確認して接続を許可する。
+3. 接続済みなら、チャットで「LLM Wiki を使って AllocFlow を検索し、該当記事の本文を取得して」と依頼する。`search_docs` で見つけた記事を `get_page` で読めれば接続は完了。インストール後にツールが表示されない場合は、新しいチャットで試す。
+
+2026-12-03、ローカル版の停止を確認した後、この手順の接続確認で AllocFlow の記事を取得できた。[確認に使った記事](https://llmwiki-public-blume.workspace-705220.chatgpt.site/research/trading/ai-crypto-trader-20261120/allocflow.md)
+
+### 外部のMCPクライアントから接続する
+
+OAuth 対応のクライアントで **Streamable HTTP** を選び、サーバー URL に `https://llmwiki-public-blume.workspace-705220.chatgpt.site/mcp` を入力する。ブラウザーでログインするための設定値は次のとおり。2026-12-03に公開先で確認した。[保護リソースのメタデータ](https://llmwiki-public-blume.workspace-705220.chatgpt.site/.well-known/oauth-protected-resource/mcp)・[認可サーバーのメタデータ](https://auth.openai.com/.well-known/openid-configuration)
+
+| 設定項目 | 値 |
+| --- | --- |
+| リソース識別子（`resource`） | `https://llmwiki-public-blume.workspace-705220.chatgpt.site/mcp` |
+| 認可方式 | Authorization Code ＋ PKCE（`S256`） |
+| 認可 URL | `https://auth.openai.com/api/accounts/authorize` |
+| トークン URL | `https://auth.openai.com/api/accounts/oauth/token` |
+| MCP が要求するスコープ | `openid resource.invoke email` |
+
+1. クライアント ID の入力を求められたら、そのクライアント用に認可サーバーで登録された ID と、登録時のリダイレクト URI を使う。確認時点の認可サーバーの公開メタデータに動的登録用の `registration_endpoint` は掲載されていない。利用できる登録情報がない場合、この Wiki で接続を確認済みの方法は上記の「LLM Wiki」プラグイン。
+2. クライアントで接続を開始する。ブラウザーで OpenAI にログインし、同意画面の権限を確認してクライアントに戻る。クライアントは認可要求とコード交換時に上記の `resource` を指定し、取得したアクセストークンを MCP リクエストの `Authorization: Bearer` ヘッダーで送る。[MCP の OAuth 仕様](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+3. `list_pages` を呼び出して記事一覧が返ることを確認する。接続前の HTTP 401 はログインを求める応答。ログイン後も 401 が続く場合は、設定の `resource` が末尾の `/mcp` まで一致し、要求スコープが許可されているか確認する。
+
+外部クライアントについて確認したのは公開メタデータと未認証時の応答まで。登録済みの外部クライアントを使った新規ログインは未検証。
+
 ## Sites での配信
 
 Sites 用のビルドには本番の URL を使う。記事への絶対リンク、MCP のリソース URI、検索結果が同じサイトを指す。リポジトリのルートで次を実行する。

@@ -12,6 +12,7 @@ Blume 2.2.7で生成するWikiの公開先は [LLM Wiki](https://llmwiki-public-
 - [検証コマンドと制限](VALIDATION.md)
 - [ビルド・ローカル閲覧・LLM向け取得](BUILD.md)
 - [MCPサーバーの起動と接続](BUILD.md#blume-mcp)
+- [公開版のOAuth認証](BUILD.md#公開版のoauth認証)
 - [記事テンプレート](templates/article.md.template)
 - [Wikiの入口](docs/index.md)
 - [次工程](TODO.md)
