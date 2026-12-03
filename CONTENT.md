@@ -10,6 +10,10 @@ privateの対象はルートの `index.md` と、`inbox/`、`memory/`、`project
 
 最上位のインデックスから、プロジェクト・リサーチなどの入口へ進み、その下にプロジェクトやテーマのフォルダを置く。トップでは大分類とその直下の項目までを案内し、個別記事は各フォルダのindex.mdから案内する。各index.mdはフォルダ自体の入口であり、メニュー上で別記事として重複させない。Privateのトップはindex.md、Publicのトップはdocs/index.md。記事の識別にはUUID、表示にはtitle、案内には相対リンクを使う。
 
+### トレードの長期的な展望
+
+`docs/research/trading/long-term-outlook/` の個別記事は、記録日（日本時間）を先頭に置き、Frontmatterの `title` と本文見出しを `YYYYMMDD_タイトル`、ファイル名を `YYYYMMDD_英数字slug.md` とする。`index.md` は対象外。元資料の公開日は本文で区別し、結果や見立ての変更は日付付きで追記する。元のタイトルの日付と仮説は上書きしない。詳しくは[長期的な展望の入口](docs/research/trading/long-term-outlook/index.md)を参照。
+
 ## Frontmatter
 
 必須キーは `id, title, category, tags, status, visibility, created, updated, evidence`。不明・重複キーはエラー。

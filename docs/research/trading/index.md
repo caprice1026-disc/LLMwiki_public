@@ -6,7 +6,7 @@ tags: ["trading", "research", "index"]
 status: approved
 visibility: public
 created: 2026-11-12
-updated: 2026-12-03
+updated: 2026-12-04
 evidence: user-decision
 ---
 
@@ -15,6 +15,8 @@ evidence: user-decision
 売買戦略、検証方法、取引商品の仕組みに関する資料を、テーマごとに整理します。
 
 ## テーマ
+
+- [長期的な展望](long-term-outlook/index.md) — 日付付きで市場の見立てと検証条件を記録
 
 - [Awesome Systematic Trading](awesome-systematic-trading/index.md) — 資産別の戦略論文やPythonバックテストツールを探すための資料集
 
