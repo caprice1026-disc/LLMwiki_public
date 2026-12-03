@@ -41,14 +41,20 @@ npm run build:sites
 
 `.generated/sites-origin-build` に Blume の生成物、`.generated/sites-dist` に Sites 用の Worker と配信ファイルができる。Sites のソースにはこのリポジトリの対象コミットを使い、後者を Sites 作業用チェックアウトの `dist/` に置いてパッケージ化する。公開先は `.openai/hosting.json` のプロジェクトで管理する。
 
-配信後は、認証情報を使わずに Web と MCP の両方から読み取れるかを確認できる。
+配信後は次のコマンドで、一般の閲覧者と同じ条件で記事を読めるか確認する。
 
 ~~~powershell
 $wikiBuild = (Resolve-Path .generated/sites-origin-build).Path
-node scripts/verify_sites.mjs --site https://llmwiki-public-blume.workspace-705220.chatgpt.site --input $wikiBuild
+node scripts/verify_sites.mjs --site https://llmwiki-public-blume.workspace-705220.chatgpt.site --input $wikiBuild --only web
 ~~~
 
-Web の検証はトップページ、`/llms.txt`、個別記事の Markdown を取得する。MCP の検証は検索、記事一覧、目次を取得し、各記事の本文をローカルの生成物と照合する。
+Web の検証はトップページ、`/llms.txt`、個別記事の Markdown を取得する。`--only mcp` は匿名の MCP 接続を試し、認証が必要なら HTTP ステータスを表示する。接続できるサーバーでは、4つのツールと全記事の本文を検証する。
+
+### 2026-12-03の公開版での確認
+
+Sites の `/mcp` は OAuth 認証を要求し、匿名のクライアントには HTTP 401 を返した。ChatGPT／Codex では Sites が作成した「LLM Wiki」プラグインを使う。このプラグインから `list_pages` で60件を取得し、`get_navigation` で目次を読めた。`search_docs` で AllocFlow を見つけ、`get_page` で本文の評価条件まで確認した。
+
+通常の HTTPS では全60記事の Markdown と `/llms-full.txt` をログインなしで取得できた。配信されたバイトは公開用ビルドと全件一致した。同日の ChatGPT の Web 取得ツールでは URL を直接開けず、ツールから理由の詳細は返らなかった。[記事一覧](https://llmwiki-public-blume.workspace-705220.chatgpt.site/llms.txt)・[確認に使った記事](https://llmwiki-public-blume.workspace-705220.chatgpt.site/research/trading/ai-crypto-trader-20261120/allocflow.md)
 
 ## LLM向けの取得先
 
