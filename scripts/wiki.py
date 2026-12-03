@@ -28,7 +28,7 @@ PUBLIC_SCAFFOLD = {
     "scripts/serve_public.py",
     "scripts/public_html.py", "tests/test_public_html.py", "tests/test_serve_public.py",
     ".wikiignore", "scripts/wiki_visibility.py", "tests/test_visibility.py", "tests/wikiignore-cases.json",
-    ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "CONTENT.md",
+    ".gitignore", ".gitattributes", "README.md", "AGENTS.md", ".agent.md", "CONTENT.md",
     "PUBLICATION.md", "VALIDATION.md", "TODO.md", "wiki.json",
     "scripts/wiki.py", "tests/test_wiki.py", "templates/article.md.template",
     ".github/pull_request_template.md", "assets/.gitkeep",

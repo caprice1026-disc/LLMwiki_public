@@ -52,5 +52,5 @@ OpenAIのLighterプレミアム2%以上は、2026-09-09 11:00〜10-31 05:00 UTC�
 
 ## 関連記事
 
-- [JPYC裁定とLP：出口と資金回転を分けて評価する](jpyc-arbitrage.md)
+- [JPYC裁定とLP：出口と資金回転を分けて評価する](jpyc-arbitrage/index.md)
 - [調査全体の案内](index.md)

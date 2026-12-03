@@ -1,6 +1,6 @@
 # 共通エージェントルール
 
-このファイルを最初に読み、[記事契約](CONTENT.md)と[公開承認](PUBLICATION.md)に従う。
+このファイルを最初に読み、[記事契約](CONTENT.md)、[Wiki 内の案内と出典リンク](.agent.md)、[公開承認](PUBLICATION.md)に従う。
 
 1. GitHub上のMarkdownを唯一の正本とする。変更前に `git status`、現在のbranch、対象ファイルと関連ノートを確認する。ユーザーの未コミット変更を上書きしない。
 2. `wiki.json` の `role` を確認する。privateは知識の保管先、publicは一般公開できる内容だけのソース。両リポジトリのGitHub公開設定はPrivateを維持する。

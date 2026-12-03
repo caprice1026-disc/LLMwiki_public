@@ -23,7 +23,7 @@ evidence: mixed
 | [Polymarket BTC 5分](polymarket-btc.md) | 短い標本の黒字が拡張後に損失へ。収集行数と使える標本数は違う |
 | [Polymarket天気](polymarket-weather.md) | 追加研究は黒字だが、単純な対照との差は不確か。予報の追加価値は未確認 |
 | [Base LP](base-lp.md) | 手数料が費用を上回っても保有継続に劣後。7日要求に対し約13.6時間のみ |
-| [JPYC裁定とLP](jpyc-arbitrage.md) | DEX売却と1円償還は別の出口。償還待ちと有限資本を含めて評価する |
+| [JPYC裁定とLP](jpyc-arbitrage/index.md) | DEX売却と1円償還は別の出口。償還待ちと有限資本を含めて評価する |
 | [Pre-IPO市場](preipo-cross-dex.md) | 持続する価格差と即時に確定できる利益は違う。元データ未保存・未再現 |
 | [BTC先物の相場局面](binance-btc-regimes.md) | 局面の分類はそのまま利益にならない。READMEと保存結果の期間も不整合 |
 | [SwingGuard適応](swingguard.md) | 日次配分と短周期のリスク制御を分離。保存結果はLLMなしの固定ルール |
@@ -39,7 +39,7 @@ evidence: mixed
 ## 他の研究にも使える知見
 
 - **データ不足と損益ゼロを分ける。** 0取引が、機会なし・取得不足・条件による見送りのどれなのかで意味が変わる。[BTC](polymarket-btc.md)、[天気](polymarket-weather.md)
-- **利益額には比較対象と出口を添える。** 手数料収入だけでLPを評価せず、未償還の評価益を現金化済み利益に含めない。[Base LP](base-lp.md)、[JPYC](jpyc-arbitrage.md)
+- **利益額には比較対象と出口を添える。** 手数料収入だけでLPを評価せず、未償還の評価益を現金化済み利益に含めない。[Base LP](base-lp.md)、[JPYC](jpyc-arbitrage/index.md)
 - **条件を変えて成績が改善したら、取引対象の入替えを確かめる。** 同じ約定への費用追加と、条件変更後の別の約定集合は比較の意味が違う。[BTC](polymarket-btc.md)、[天気](polymarket-weather.md)
 - **複雑な手法には単純な対照を置く。** 局面分類、因子探索、強化学習が、固定ルールや保有継続を上回るかを同じ条件で測る。[局面分析](binance-btc-regimes.md)、[因子探索](evoquantlab.md)、[決済比較](exit-policy.md)
 - **動作検証と収益性の検証を分ける。** 再開一致や会計照合は重要だが、実市場での優位性の証拠ではない。[ポジション管理](llm-position-management.md)
@@ -54,7 +54,7 @@ evidence: mixed
 | weather-polymarket-research | [天気市場](polymarket-weather.md) |
 | base-lp-research | [Base LP](base-lp.md) |
 | binance-btcusdt-futures-research | [相場局面分析](binance-btc-regimes.md) |
-| jpyc-arbitrage-research | [JPYC裁定とLP](jpyc-arbitrage.md) |
+| jpyc-arbitrage-research | [JPYC裁定とLP](jpyc-arbitrage/index.md) |
 | research/preipo-cross-dex-20261031 | [Pre-IPO市場](preipo-cross-dex.md) |
 | hyperliquid-ai-trader | [AI Trader](hyperliquid-ai-trader.md) |
 | llm-position-management | [ポジション管理](llm-position-management.md) |

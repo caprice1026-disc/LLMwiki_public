@@ -53,5 +53,5 @@ Baseの低コストを利用して狭い価格範囲の流動性を頻繁に置�
 
 ## 関連記事
 
-- [JPYC裁定とLP：出口と資金回転を分けて評価する](jpyc-arbitrage.md)
+- [JPYC裁定とLP：出口と資金回転を分けて評価する](jpyc-arbitrage/index.md)
 - [調査全体の案内](index.md)
