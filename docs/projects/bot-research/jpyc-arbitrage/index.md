@@ -16,7 +16,15 @@ evidence: mixed
 
 この研究で最も重要なのは出口の区別。同じDEXへ売り戻す場合と、1 JPYCを1円で償還する場合は別の取引である。前者のシミュレーションが赤字でも、後者の条件付き差益は否定されない。一方、償還までの待ち時間と資金拘束を無視すると、元本を何度も使える楽観的な利益になる。[研究概要の固定版（GitHub）](https://github.com/caprice1026-disc/bot_research/blob/9fa97ba4119e4cfd19f9f9f3ec287a1f576fbd6f/jpyc-arbitrage-research/README.md)
 
-確認日：2026-11-11。「確定した事実」は固定commitの記録を指す。今回、実売買・償還・バックテスト再実行は行っていない。
+過去研究の原資料確認日：2026-11-11。以下の再生結果は固定commitの記録を指す。2026-12-04の確認は別プールの読み取り専用見積もりであり、実売買・償還・過去バックテストの再実行は行っていない。
+
+## 2026-12-04時点の状況
+
+- **価格監視**：現行JPYCの円建て集計価格を毎時収集。11月の欠損は補間していない。
+- **Polygon**：指定のUniswap v3プールで数量別の買い見積もりを取得。1万〜100万JPYCでは表示単価より約0.32〜0.68%高く、参考為替での買付原価は1円償還の額面を上回った。下記の10月のv4再生とは別の結果。
+- **Avalanche**：過去見積もりは取得したが、連続再生に必要な履歴が不足し、損益は未算出。
+
+[価格監視・数量別見積もり・チェーン別進捗の詳細](monitoring-and-quote-results.md)
 
 ## 確定した事実
 
@@ -46,9 +54,9 @@ Polygonの現行JPYC/native USDC、Uniswap v4の1プールを、2026-10-19 20:35
 - **ヘッジ・hook・バックラン**：構造やコード上の可能性を調べた段階で、収益実証ではない。新しいhookプールへ注文が流れる保証や、売却直後に買える順序保証も未検証。[FXヘッジ（GitHub）](https://github.com/caprice1026-disc/bot_research/blob/9fa97ba4119e4cfd19f9f9f3ec287a1f576fbd6f/jpyc-arbitrage-research/lp_hedge/README_JA.md)、[hook経路（GitHub）](https://github.com/caprice1026-disc/bot_research/blob/9fa97ba4119e4cfd19f9f9f3ec287a1f576fbd6f/jpyc-arbitrage-research/lp_hedge/HOOK_ROUTING.md)、[バックラン設計（GitHub）](https://github.com/caprice1026-disc/bot_research/blob/9fa97ba4119e4cfd19f9f9f3ec287a1f576fbd6f/jpyc-arbitrage-research/lp_hedge/BACKRUN_DESIGN.md)
 - **原子的裁定**：同じチェーン内でUSDCへ戻る候補経路の調査で、黒字quoteは未実証。後日の銀行償還はフラッシュローンの同一取引内返済には使えない。旧前払式と現行償還型JPYCも混同しない。[経路候補（GitHub）](https://github.com/caprice1026-disc/bot_research/blob/9fa97ba4119e4cfd19f9f9f3ec287a1f576fbd6f/jpyc-arbitrage-research/atomic_routes/README_JA.md)
 
-## ユーザーの決定
+## 記録の範囲
 
-今回の決定はPrivate Wikiへの整理。償還サービスの利用や戦略採用を承認した記録ではない。
+過去研究を整理した後、2026-12-04に価格監視と数量別見積もりを含む経過を公開向けに追記した。戦略採用や償還サービスの利用を記録したものではない。
 
 ## 未検証と再開条件
 
