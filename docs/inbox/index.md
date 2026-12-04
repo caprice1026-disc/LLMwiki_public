@@ -6,12 +6,14 @@ tags: ["wiki", "index"]
 status: approved
 visibility: public
 created: 2026-11-12
-updated: 2026-11-20
+updated: 2026-12-05
 evidence: user-decision
 ---
 
 # 気になること・やりたいこと
 
-あとで調べたいこと、試したいこと、まだ整理していないメモの入口です。記事はまだ登録されていません。
+あとで調べたいこと、試したいことをジャンルごとにまとめています。
+
+- [金融・機械学習](financial-ml/index.md) — 市場のデータで試してみたいモデルや予測手法。
 
 [インデックスへ戻る](../index.md)

@@ -6,7 +6,7 @@ tags: ["wiki", "index"]
 status: approved
 visibility: public
 created: 2026-11-12
-updated: 2026-11-20
+updated: 2026-12-05
 evidence: user-decision
 ---
 
@@ -24,3 +24,4 @@ evidence: user-decision
   - [生成AIプロンプト](research/generative-ai-prompts/index.md)
   - [トレード](research/trading/index.md)
 - [気になること・やりたいこと](inbox/index.md)
+  - [金融・機械学習](inbox/financial-ml/index.md)
