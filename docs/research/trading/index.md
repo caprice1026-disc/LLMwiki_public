@@ -16,6 +16,8 @@ evidence: user-decision
 
 ## テーマ
 
+- [AIトレーダー週報2026-12-04の一次確認](ai-crypto-trader-20261204/index.md) — 評価規約・反復実験・RL修正量を確認し、5分足Perp向けの比較と復旧試験を提案
+
 - [長期的な展望](long-term-outlook/index.md) — 日付付きで市場の見立てと検証条件を記録
 
 - [Awesome Systematic Trading](awesome-systematic-trading/index.md) — 資産別の戦略論文やPythonバックテストツールを探すための資料集

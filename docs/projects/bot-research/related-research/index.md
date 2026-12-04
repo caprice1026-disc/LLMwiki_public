@@ -6,7 +6,7 @@ tags: ["crypto", "llm", "reinforcement-learning", "research", "index"]
 status: approved
 visibility: public
 created: 2026-11-13
-updated: 2026-11-20
+updated: 2026-12-04
 evidence: mixed
 ---
 
@@ -27,7 +27,9 @@ evidence: mixed
 
 ## 確認範囲と出典
 
-研究の正本はbot_researchの固定commit `6db1f50d2314b522d16dc4e5b46bf065643ff93c`。[前週の検証記録](https://github.com/caprice1026-disc/bot_research/blob/6db1f50d2314b522d16dc4e5b46bf065643ff93c/binance-btcusdt-futures-research/paper_validation_20261031/REPORT.md)と[11月13日の追補](https://github.com/caprice1026-disc/bot_research/blob/6db1f50d2314b522d16dc4e5b46bf065643ff93c/binance-btcusdt-futures-research/paper_review_20261113/RESEARCH_SUMMARY.md)にコード・CSV・ハッシュ・一次資料リンクを保存した。今回のWiki整備で市場リプレイを再実行したわけではない。追補の清算不具合を旧報告より優先して読む。
+後続の[2026-12-04号の一次確認](../../../research/trading/ai-crypto-trader-20261204/index.md)では、QuantCortex・匿名化データ上のLLM評価・Active Weightsを整理した。既存の清算見逃しを踏まえ、共通会計の検査から始める3方式比較と障害復旧を提案している。この追補では学習・バックテストを実行していない。
+
+既存6件の研究の正本はbot_researchの固定commit `6db1f50d2314b522d16dc4e5b46bf065643ff93c`。[前週の検証記録](https://github.com/caprice1026-disc/bot_research/blob/6db1f50d2314b522d16dc4e5b46bf065643ff93c/binance-btcusdt-futures-research/paper_validation_20261031/REPORT.md)と[11月13日の追補](https://github.com/caprice1026-disc/bot_research/blob/6db1f50d2314b522d16dc4e5b46bf065643ff93c/binance-btcusdt-futures-research/paper_review_20261113/RESEARCH_SUMMARY.md)にコード・CSV・ハッシュ・一次資料リンクを保存した。今回のWiki整備で市場リプレイを再実行したわけではない。追補の清算不具合を旧報告より優先して読む。
 
 2026-11-13の初回取込では、調査結果をPrivate Wikiへ整理し、remote mainへ反映した。2026-11-20のユーザー指示により、記事をPublic Wikiにも登録した。戦略の本番採用や実注文は、この資料の整理・公開とは別の判断として残る。
 
