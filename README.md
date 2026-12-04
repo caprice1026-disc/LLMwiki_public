@@ -7,6 +7,7 @@ Blume 2.2.7で生成するWikiの公開先は [LLM Wiki](https://llmwiki-public-
 ## 使い始める
 
 - [共通エージェントルール](AGENTS.md)
+- [Wiki編集ルール（記事の置き場所・メモの書式・過去の指摘）](.agent.md)
 - [記事・リンク・添付の契約](CONTENT.md)
 - [公開承認の手順](PUBLICATION.md)
 - [検証コマンドと制限](VALIDATION.md)
